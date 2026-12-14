@@ -11,6 +11,7 @@
 
 #include "config.h"
 #include "device_settings.h"
+#include "morf_presence.h"
 #include "secrets.h"
 #include "web_interface.h"
 
@@ -38,6 +39,7 @@ void startServices() {
     ArduinoOTA.begin();
 
     setupWebServer();
+    morfPresenceBegin();
     servicesStarted = true;
 }
 
@@ -48,6 +50,7 @@ bool networkConnect(void (*onProgress)(int percent)) {
     for (size_t i = 0; i < WIFI_NETWORKS_COUNT; i++) {
         wifiMulti.addAP(WIFI_NETWORKS[i][0], WIFI_NETWORKS[i][1]);
     }
+    WiFi.setHostname(getDeviceName());  // nom d'hôte annoncé par morfBeacon et vu par le routeur
     WiFi.setAutoReconnect(true);
 
     LOG_PRINT("Connexion WiFi en cours...");
@@ -75,6 +78,7 @@ void networkLoop() {
         if (!servicesStarted) startServices();
         handleWebClient();
         ArduinoOTA.handle();
+        morfPresenceUpdate();
         return;
     }
     static unsigned long lastAttempt = 0;

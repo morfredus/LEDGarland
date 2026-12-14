@@ -6,7 +6,9 @@
  * | Route                         | Méthode | Rôle                                   |
  * |-------------------------------|---------|----------------------------------------|
  * | /                             | GET     | Tableau de bord HTML                   |
- * | /status                       | GET     | État complet en JSON                   |
+ * | /status                       | GET     | Détail morfSystem (morfbeacon/1)       |
+ * | /healthz                      | GET     | Test de vie                            |
+ * | /api/state                    | GET     | État complet en JSON                   |
  * | /animation?id=, /mode?id=     | GET     | Guirlande : animation, mode            |
  * | /auto_interval?ms=            | GET     | Intervalle du mode AUTO (guirlande)    |
  * | /motion_duration?ms=          | GET     | Durée d'allumage après détection       |

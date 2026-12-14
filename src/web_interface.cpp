@@ -12,6 +12,7 @@
 #include "display_oled.h"
 #include "display_presenter.h"
 #include "matrix_custom.h"
+#include "morf_presence.h"
 #include "web_editor_page.h"
 #include "web_styles.h"
 #include "device_settings.h"
@@ -73,7 +74,8 @@ static void applyIntArg(const char* arg, long min, long max, void (*apply)(long)
     server.send(200, "text/plain", okMessage);
 }
 
-static void handleStatus() {
+/** GET /api/state : état courant de l'appareil (animations, mode, luminosité...). */
+static void handleState() {
     JsonDocument doc;
     doc["animation"] = getGarlandAnimationName();
     doc["animation_id"] = (int)getGarlandAnimation();
@@ -304,7 +306,10 @@ void setupWebServer() {
     server.on("/save", handleSaveSettings);
     server.on("/load", handleLoadSettings);
     server.on("/erase", handleEraseSettings);
-    server.on("/status", handleStatus);
+    // Contrat morfSystem : détail de l'appareil et test de vie
+    server.on("/status", HTTP_GET, []() { server.send(200, "application/json", morfStatusJson()); });
+    server.on("/healthz", HTTP_GET, []() { server.send(200, "application/json", "{\"status\":\"ok\"}"); });
+    server.on("/api/state", HTTP_GET, handleState);
     // Réglages simples : une valeur entière validée puis appliquée
     server.on("/animation", []() {
         applyIntArg("id", 0, ANIM_COUNT - 1, [](long v) { setGarlandAnimation(static_cast<GarlandAnimation>(v)); refreshDisplay(); }, "Animation changed");

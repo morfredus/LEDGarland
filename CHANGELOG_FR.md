@@ -1,3 +1,14 @@
+# [5.10.0] - 2026-12-14
+
+### Ajouté
+1. **morfSystem** : LEDGarland s'annonce sur le LAN par un heartbeat morfBeacon (`morfbeacon/1`, UDP 45454, toutes les 15 s, capacité `web_ui`). Nouveaux `GET /status` (format morfSystem : app, version, état, uptime, mémoire libre, API offerte) et `GET /healthz`. `MORF_ECOSYSTEM_ENABLED=0` coupe l'annonce ; l'appareil reste entièrement autonome
+2. L'émetteur morfBeacon est vendoré sans modification dans `third_party/morf/beacon-arduino/` (morfBeacon 0.8.1)
+3. Le nom d'hôte Wi-Fi est maintenant le nom d'appareil (visible du routeur et dans l'annonce)
+
+### Modifié
+4. **`/status` suit désormais le contrat morfSystem.** L'ancien JSON d'état complet (animations, mode, luminosité...) est passé sur **`/api/state`**, au contenu identique. À mettre à jour dans tout script qui lisait `/status`
+5. Le nom de projet affiché sur les écrans et annoncé est maintenant `LEDGarland`
+
 # [5.9.0] - 2026-12-14
 
 ### Ajouté

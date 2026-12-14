@@ -1,4 +1,4 @@
-# Architecture (v5.9.0)
+# Architecture (v5.10.0)
 
 ## Principles
 
@@ -26,6 +26,7 @@ garland_control  matrix8x8_control   network_manager   display_presenter
 | `matrix8x8_control` | Matrix state, Auto mode, brightness, scheduling (one frame every 15 ms), matrix settings in NVS, public API | `garland_control` (mode), `nvs_store` |
 | `matrix8x8_animations` | One `animateXxx()` render function per animation, and the 8x8 bitmaps | `matrix8x8_internal.h` (private) |
 | `matrix_custom` | Custom animations: LittleFS storage (`/anims/<id>.json`), validation, `animateCustom()` rendering. See [MATRIX_ANIMATIONS.md](MATRIX_ANIMATIONS.md) | `matrix8x8_internal.h`, LittleFS |
+| `morf_presence` | morfSystem ecosystem: morfBeacon heartbeat (`web_ui` capability), `/status` document. Emitter vendored in `third_party/morf/beacon-arduino/` | `config.h` |
 | `device_settings` | Device name (mDNS) and OLED display mode, with validation and NVS persistence | `nvs_store` |
 | `network_manager` | Multi-network Wi-Fi, background reconnection every 10 s, mDNS, ArduinoOTA; starts the web server once Wi-Fi is up | `web_interface`, `device_settings`, `secrets.h` |
 | `web_interface` | HTTP routes, JSON state, web OTA upload | garland, matrix, `device_settings`, `display_presenter` |
@@ -62,7 +63,9 @@ All routes are served on port 80. Routes that change state or destroy data accep
 | Route | Method | Parameter | Effect |
 |---|---|---|---|
 | `/` | GET | | Dashboard |
-| `/status` | GET | | Full state as JSON |
+| `/status` | GET | | morfSystem detail (`morfbeacon/1`: app, version, state, metrics, offered API) |
+| `/healthz` | GET | | Liveness check (200) |
+| `/api/state` | GET | | Full state as JSON (animations, mode, brightness...) |
 | `/animation` | GET | `id` 0..`ANIM_COUNT`-1 | Garland animation |
 | `/mode` | GET | `id` 0..`MODE_COUNT`-1 | Operating mode |
 | `/auto_interval` | GET | `ms` | Garland Auto interval (clamped by the setter) |

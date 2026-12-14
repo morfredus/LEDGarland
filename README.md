@@ -1,6 +1,6 @@
 # LEDGarland
 
-**Version 5.9.0** · ESP32 firmware (PlatformIO / Arduino) · [Version française](README_FR.md)
+**Version 5.10.0** · ESP32 firmware (PlatformIO / Arduino) · [Version française](README_FR.md)
 
 Controller for a **2-wire bi-directional LED garland** (TB6612FNG driver) and an **8x8 NeoPixel matrix**, with a web dashboard, OTA updates, motion-triggered modes and an optional OLED screen.
 
@@ -81,6 +81,12 @@ See [docs/OTA_UPDATE.md](docs/OTA_UPDATE.md).
 
 > **Security**: the web interface and both OTA paths have **no authentication**. Run the device on a trusted private network only. State-changing routes (`/reboot`, `/save`, `/load`, `/erase`) require `POST`.
 
+## morfSystem
+
+LEDGarland announces itself on the local network to the [morfSystem](https://github.com/morfredus) fleet: a short UDP heartbeat (`morfbeacon/1`, port 45454, every 15 s) declaring the `web_ui` capability, so a monitor can list the device and link to its interface. Details are read on demand from `GET /status` (version, state, free heap, offered API) and `GET /healthz` answers 200 when the device is alive.
+
+The device stays fully autonomous: with no receiver on the network nothing changes, and `-D MORF_ECOSYSTEM_ENABLED=0` turns the announcement off (e.g. on a test bench). The emitter is a vendored, unmodified copy in `third_party/morf/beacon-arduino/` (see its README).
+
 ## Configuration
 
 | What | Where |
@@ -89,6 +95,7 @@ See [docs/OTA_UPDATE.md](docs/OTA_UPDATE.md).
 | Default device name, animation intervals, OLED size/rotation, default display mode | `include/config.h` |
 | Pin mapping per board | `include/board_config.h` |
 | Serial debug logs | `-D ENABLE_DEBUG_LOG` in `platformio.ini` (remove for a quiet build) |
+| morfSystem announcement | `MORF_ECOSYSTEM_ENABLED` in `config.h` (1 by default) |
 | Project version | `PROJECT_VERSION` in `platformio.ini` (single source) |
 
 Everything changed at runtime (mode, animations, intervals, brightness, device name, display mode) is stored in flash (NVS) and restored at boot. `/erase` wipes it.
@@ -104,6 +111,7 @@ src/
   matrix8x8_animations.cpp    One render function per matrix animation
   matrix8x8_internal.h        Private interface between the two matrix files
   matrix_custom.cpp           Custom animations: LittleFS storage, validation, playback
+  morf_presence.cpp           morfSystem: morfBeacon heartbeat, /status document
   device_settings.cpp         Device name and display mode (NVS)
   network_manager.cpp         Wi-Fi (multi-network), mDNS, ArduinoOTA
   web_interface.cpp           HTTP routes and web OTA

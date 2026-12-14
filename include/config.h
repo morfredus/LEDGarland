@@ -24,6 +24,14 @@
 #define MIN_ANIMATION_INTERVAL 5000          // Minimum : 5 secondes
 #define MAX_ANIMATION_INTERVAL 300000        // Maximum : 5 minutes
 
+// --- Écosystème morfSystem ---
+// MORF_ECOSYSTEM_ENABLED = 0 coupe l'annonce de présence (heartbeat morfBeacon) : à utiliser sur
+// un banc de test pour que l'appareil n'apparaisse pas dans le parc. LEDGarland reste 100 %
+// autonome dans les deux cas, et /status et /healthz restent servis.
+#ifndef MORF_ECOSYSTEM_ENABLED
+#define MORF_ECOSYSTEM_ENABLED 1
+#endif
+
 // Debug : activé par le flag -D ENABLE_DEBUG_LOG (platformio.ini)
 
 #ifdef ENABLE_DEBUG_LOG

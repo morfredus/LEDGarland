@@ -1,6 +1,6 @@
 # LEDGarland
 
-**Version 5.9.0** · Firmware ESP32 (PlatformIO / Arduino) · [English version](README.md)
+**Version 5.10.0** · Firmware ESP32 (PlatformIO / Arduino) · [English version](README.md)
 
 Contrôleur pour une **guirlande LED bi-directionnelle à 2 fils** (driver TB6612FNG) et une **matrice NeoPixel 8x8**, avec tableau de bord web, mises à jour OTA, modes déclenchés par détection de mouvement et écran OLED optionnel.
 
@@ -81,6 +81,12 @@ Voir [docs/OTA_UPDATE_FR.md](docs/OTA_UPDATE_FR.md).
 
 > **Sécurité** : l'interface web et les deux modes OTA n'ont **aucune authentification**. N'utilisez l'appareil que sur un réseau privé de confiance. Les routes qui modifient l'état (`/reboot`, `/save`, `/load`, `/erase`) exigent `POST`.
 
+## morfSystem
+
+LEDGarland s'annonce sur le réseau local au parc [morfSystem](https://github.com/morfredus) : un court heartbeat UDP (`morfbeacon/1`, port 45454, toutes les 15 s) déclarant la capacité `web_ui`, pour qu'un moniteur puisse lister l'appareil et lier son interface. Le détail est lu à la demande sur `GET /status` (version, état, mémoire libre, API offerte) et `GET /healthz` répond 200 quand l'appareil est vivant.
+
+L'appareil reste entièrement autonome : sans récepteur sur le réseau rien ne change, et `-D MORF_ECOSYSTEM_ENABLED=0` coupe l'annonce (par exemple sur un banc de test). L'émetteur est une copie vendorée non modifiée dans `third_party/morf/beacon-arduino/` (voir son README).
+
 ## Configuration
 
 | Quoi | Où |
@@ -89,6 +95,7 @@ Voir [docs/OTA_UPDATE_FR.md](docs/OTA_UPDATE_FR.md).
 | Nom d'appareil par défaut, intervalles d'animation, taille/rotation OLED, mode d'affichage par défaut | `include/config.h` |
 | Brochage par carte | `include/board_config.h` |
 | Logs de debug série | `-D ENABLE_DEBUG_LOG` dans `platformio.ini` (à retirer pour une build silencieuse) |
+| Annonce morfSystem | `MORF_ECOSYSTEM_ENABLED` dans `config.h` (1 par défaut) |
 | Version du projet | `PROJECT_VERSION` dans `platformio.ini` (source unique) |
 
 Tout ce qui est modifié à l'exécution (mode, animations, intervalles, luminosité, nom d'appareil, mode d'affichage) est stocké en flash (NVS) et restauré au démarrage. `/erase` efface tout.
@@ -104,6 +111,7 @@ src/
   matrix8x8_animations.cpp    Une fonction de rendu par animation de matrice
   matrix8x8_internal.h        Interface privée entre les deux fichiers matrice
   matrix_custom.cpp           Animations perso : stockage LittleFS, validation, lecture
+  morf_presence.cpp           morfSystem : heartbeat morfBeacon, document /status
   device_settings.cpp         Nom d'appareil et mode d'affichage (NVS)
   network_manager.cpp         Wi-Fi (multi-réseaux), mDNS, ArduinoOTA
   web_interface.cpp           Routes HTTP et OTA web
