@@ -9,7 +9,7 @@
 
 ### Modifié
 6. `board_build.filesystem = littlefs` ; nouveau module `matrix_custom` ; `MATRIX_ANIM_CUSTOM` ajouté après `MATRIX_ANIM_AUTO` pour que les ids sauvegardés restent valides
-7. Sauvegarde des sources d'animations avant ce changement dans `backup/animations-v5.8.0/` (et tag `v5.8.0`)
+7. Les sources d'animations avant ce changement sont conservées dans le tag git `v5.8.0`
 
 # [5.8.0] - 2026-12-14
 

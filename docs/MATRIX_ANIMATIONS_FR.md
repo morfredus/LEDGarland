@@ -14,7 +14,7 @@ Les 39 animations intégrées sont écrites en fonctions C++ (`matrix8x8_animati
 
 **Décision : un modèle hybride.**
 
-- Les animations intégrées restent du code (inchangées, sauvegardées dans `backup/animations-v5.8.0/` et dans le tag git `v5.8.0`).
+- Les animations intégrées restent du code (inchangées, sauvegardées dans le tag git `v5.8.0`).
 - Les nouvelles animations « images » sont des **données**, créées dans l'éditeur web (`/matrix`), stockées dans la flash de l'appareil, modifiables à tout moment sans recompiler.
 - Les deux types cohabitent : une animation perso se joue seule, s'enchaîne avec le thème *Perso*, ou s'atteint avec le bouton physique.
 

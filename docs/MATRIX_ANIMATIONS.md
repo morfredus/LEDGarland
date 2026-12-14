@@ -14,7 +14,7 @@ The 39 built-in animations are written as C++ functions (`matrix8x8_animations.c
 
 **Decision: a hybrid model.**
 
-- The built-in animations stay as code (unchanged, backed up in `backup/animations-v5.8.0/` and in the git tag `v5.8.0`).
+- The built-in animations stay as code (unchanged, backed up in the git tag `v5.8.0`).
 - New "picture" animations are **data**, made in the web editor (`/matrix`), stored in the device's flash, and editable at any time without rebuilding.
 - Both kinds sit side by side: custom animations can be played alone, cycled with the *Custom* theme, or reached with the physical button.
 
