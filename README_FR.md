@@ -1,6 +1,6 @@
 # LEDGarland
 
-**Version 5.8.0** · Firmware ESP32 (PlatformIO / Arduino) · [English version](README.md)
+**Version 5.9.0** · Firmware ESP32 (PlatformIO / Arduino) · [English version](README.md)
 
 Contrôleur pour une **guirlande LED bi-directionnelle à 2 fils** (driver TB6612FNG) et une **matrice NeoPixel 8x8**, avec tableau de bord web, mises à jour OTA, modes déclenchés par détection de mouvement et écran OLED optionnel.
 
@@ -8,7 +8,7 @@ Contrôleur pour une **guirlande LED bi-directionnelle à 2 fils** (driver TB661
 |---|---|
 | **Cartes** | ESP32 Classic (DevKitC / IdeaSpark), ESP32 Wroom (DevKit V1), ESP32-S3 Mini, ESP32-S3 Super Mini |
 | **Guirlande** | 9 effets + Off + Auto, PWM 8 bits à 5 kHz |
-| **Matrice** | 39 animations en 4 thèmes (Noël, Fête, Pâques, Moderne), jouées toutes ensemble ou par thème ; luminosité 0-255 |
+| **Matrice** | 39 animations intégrées en 4 thèmes (Noël, Fête, Pâques, Moderne), jouées toutes ensemble ou par thème ; **éditeur web pour vos propres animations** (pixel par pixel, couleurs, images, enregistrer/modifier/supprimer) ; luminosité 0-255 |
 | **Commande** | Interface web, 2 boutons physiques, nom mDNS (`garland.local` par défaut) |
 | **Capteurs** | PIR HC-SR501 ou radar RCWL-0516, détection automatique |
 | **Persistance** | Réglages sauvegardés en NVS et restaurés au démarrage |
@@ -103,6 +103,7 @@ src/
   matrix8x8_control.cpp       État de la matrice, mode auto, persistance
   matrix8x8_animations.cpp    Une fonction de rendu par animation de matrice
   matrix8x8_internal.h        Interface privée entre les deux fichiers matrice
+  matrix_custom.cpp           Animations perso : stockage LittleFS, validation, lecture
   device_settings.cpp         Nom d'appareil et mode d'affichage (NVS)
   network_manager.cpp         Wi-Fi (multi-réseaux), mDNS, ArduinoOTA
   web_interface.cpp           Routes HTTP et OTA web
@@ -134,7 +135,7 @@ Ajouter une animation de matrice : voir [docs/ARCHITECTURE_FR.md](docs/ARCHITECT
 
 ## Documentation
 
-[Guide utilisateur](docs/USER_GUIDE_FR.md) · [Architecture](docs/ARCHITECTURE_FR.md) · [Brochage](docs/PIN_MAPPING_FR.md) · [Matériel](docs/HARDWARE_GUIDE_FR.md) · [Capteur PIR](docs/PIR_SENSOR_SETUP_FR.md) · [Capteur radar](docs/RADAR_SENSOR_SETUP_FR.md) · [OTA](docs/OTA_UPDATE_FR.md) · [Dépannage](docs/TROUBLESHOOTING_FR.md) · [Changelog](CHANGELOG_FR.md)
+[Guide utilisateur](docs/USER_GUIDE_FR.md) · [Animations matrice et éditeur](docs/MATRIX_ANIMATIONS_FR.md) · [Architecture](docs/ARCHITECTURE_FR.md) · [Brochage](docs/PIN_MAPPING_FR.md) · [Matériel](docs/HARDWARE_GUIDE_FR.md) · [Capteur PIR](docs/PIR_SENSOR_SETUP_FR.md) · [Capteur radar](docs/RADAR_SENSOR_SETUP_FR.md) · [OTA](docs/OTA_UPDATE_FR.md) · [Dépannage](docs/TROUBLESHOOTING_FR.md) · [Changelog](CHANGELOG_FR.md)
 
 Chaque guide existe aussi en anglais (sans suffixe `_FR`).
 

@@ -148,6 +148,10 @@ Les 39 animations de la matrice sont regroupées en thèmes :
 
 Dans la carte matrice, **« Lecture automatique par thème »** propose *Toutes*, *Noël*, *Fête*, *Pâques* et *Moderne*. Choisir un thème lance l'animation **Auto**, qui ne parcourt alors que les animations de ce thème, chacune pendant l'intervalle matrice (5-300 s). Le thème est sauvegardé et restauré au démarrage ; choisir ensuite **Auto** dans la liste rejoue le thème enregistré. Sélectionner une animation seule la joue en continu, quel que soit le thème.
 
+### ✨ Vos propres animations
+
+L'onglet **Éditeur de matrice** permet de dessiner vos animations (pixel par pixel, couleurs, images, durées), de les enregistrer, modifier et supprimer. Elles apparaissent dans **Mes animations** sur le tableau de bord et dans le thème **Perso**. Voir [MATRIX_ANIMATIONS_FR.md](MATRIX_ANIMATIONS_FR.md).
+
 ### ⚠️ Important : Les modes AUTO guirlande et matrice sont indépendants (v5.1.1)
 Depuis la version 5.1.1, la **guirlande** et la **matrice** possèdent des **intervalles de mode AUTO séparés** :
 

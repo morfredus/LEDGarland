@@ -1,3 +1,16 @@
+# [5.9.0] - 2026-12-14
+
+### Added
+1. **Matrix editor** (new "Matrix editor" tab, `/matrix`): draw custom animations pixel by pixel with a colour palette, several frames and per-frame durations, live preview; save, edit, copy and delete (16 animations max)
+2. Custom animations are stored in flash (LittleFS) and survive reboots and firmware updates; they are listed in the dashboard ("My animations"), can be cycled by the new **Custom** theme and by the physical button
+3. New routes `/matrix`, `/api/anims`, `/api/anim`, `/api/anim_delete`, `/api/anim_play`; all input is validated on the device
+4. **Live display on the matrix** while editing: the frame being drawn is mirrored on the physical matrix in real time (`/api/preview`, `/api/preview_stop`); it expires by itself 4 s after the editor is closed
+5. Review of the built-in animations and documentation of the custom format: `docs/MATRIX_ANIMATIONS.md`
+
+### Changed
+6. `board_build.filesystem = littlefs`; new module `matrix_custom`; `MATRIX_ANIM_CUSTOM` added after `MATRIX_ANIM_AUTO` so saved ids stay valid
+7. Backup of the animation sources before this change in `backup/animations-v5.8.0/` (also tag `v5.8.0`)
+
 # [5.8.0] - 2026-12-14
 
 ### Added

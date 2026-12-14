@@ -142,6 +142,10 @@ void animateStarsField();
 void animateCampfire();
 void animateRadar();
 
+// --- Animations personnalisées (matrix_custom.cpp) ---
+
+void animateCustom();
+
 }  // namespace m8x8
 
 #endif // MATRIX8X8_INTERNAL_H

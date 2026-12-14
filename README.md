@@ -1,6 +1,6 @@
 # LEDGarland
 
-**Version 5.8.0** · ESP32 firmware (PlatformIO / Arduino) · [Version française](README_FR.md)
+**Version 5.9.0** · ESP32 firmware (PlatformIO / Arduino) · [Version française](README_FR.md)
 
 Controller for a **2-wire bi-directional LED garland** (TB6612FNG driver) and an **8x8 NeoPixel matrix**, with a web dashboard, OTA updates, motion-triggered modes and an optional OLED screen.
 
@@ -8,7 +8,7 @@ Controller for a **2-wire bi-directional LED garland** (TB6612FNG driver) and an
 |---|---|
 | **Boards** | ESP32 Classic (DevKitC / IdeaSpark), ESP32 Wroom (DevKit V1), ESP32-S3 Mini, ESP32-S3 Super Mini |
 | **Garland** | 9 effects + Off + Auto, 8-bit PWM at 5 kHz |
-| **Matrix** | 39 animations in 4 themes (Christmas, Party, Easter, Modern), played all together or by theme; brightness 0-255 |
+| **Matrix** | 39 built-in animations in 4 themes (Christmas, Party, Easter, Modern), played all together or by theme; **web editor for your own animations** (pixel by pixel, colours, frames, save/edit/delete); brightness 0-255 |
 | **Control** | Web dashboard, 2 physical buttons, mDNS name (`garland.local` by default) |
 | **Sensors** | PIR HC-SR501 or RCWL-0516 radar, auto-detected |
 | **Persistence** | Settings saved in NVS and restored at boot |
@@ -103,6 +103,7 @@ src/
   matrix8x8_control.cpp       Matrix state, auto mode, persistence
   matrix8x8_animations.cpp    One render function per matrix animation
   matrix8x8_internal.h        Private interface between the two matrix files
+  matrix_custom.cpp           Custom animations: LittleFS storage, validation, playback
   device_settings.cpp         Device name and display mode (NVS)
   network_manager.cpp         Wi-Fi (multi-network), mDNS, ArduinoOTA
   web_interface.cpp           HTTP routes and web OTA
@@ -134,7 +135,7 @@ Adding a matrix animation: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#addin
 
 ## Documentation
 
-[User guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Pin mapping](docs/PIN_MAPPING.md) · [Hardware](docs/HARDWARE_GUIDE.md) · [PIR sensor](docs/PIR_SENSOR_SETUP.md) · [Radar sensor](docs/RADAR_SENSOR_SETUP.md) · [OTA](docs/OTA_UPDATE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md)
+[User guide](docs/USER_GUIDE.md) · [Matrix animations & editor](docs/MATRIX_ANIMATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Pin mapping](docs/PIN_MAPPING.md) · [Hardware](docs/HARDWARE_GUIDE.md) · [PIR sensor](docs/PIR_SENSOR_SETUP.md) · [Radar sensor](docs/RADAR_SENSOR_SETUP.md) · [OTA](docs/OTA_UPDATE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md)
 
 Each guide also exists in French (`*_FR.md`).
 

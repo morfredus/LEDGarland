@@ -71,6 +71,7 @@ enum Matrix8x8Animation {
     MATRIX_ANIM_CAMPFIRE,       ///< Realistic campfire with heat propagation
     MATRIX_ANIM_RADAR,          ///< Military green radar sweep with blips
     MATRIX_ANIM_AUTO,           ///< Automatic mode (cycles through all animations)
+    MATRIX_ANIM_CUSTOM,         ///< Plays the selected custom animation (see matrix_custom.h); placed after AUTO so saved ids stay valid
     MATRIX_ANIM_COUNT           ///< Total number of animations
 };
 
@@ -84,6 +85,7 @@ enum MatrixTheme {
     MATRIX_THEME_PARTY,      ///< New Year / party (Fireworks ... Disco Ball)
     MATRIX_THEME_EASTER,     ///< Easter (Easter Egg ... Flowers)
     MATRIX_THEME_MODERN,     ///< Abstract / modern (Rainbow Wave ... Radar)
+    MATRIX_THEME_CUSTOM,     ///< User-made animations (falls back to ALL when there are none)
     MATRIX_THEME_COUNT       ///< Total number of themes
 };
 
@@ -195,6 +197,18 @@ void setMatrix8x8Theme(MatrixTheme theme);
 
 /** @return Theme currently used by Auto mode */
 MatrixTheme getMatrix8x8Theme();
+
+/**
+ * @brief Play a custom animation (created in the web editor) continuously
+ * @return false if `id` does not exist
+ */
+bool playMatrix8x8Custom(uint8_t id);
+
+/**
+ * @brief Delete a custom animation, switching away from it if it was playing
+ * @return false if `id` does not exist
+ */
+bool deleteMatrix8x8Custom(uint8_t id);
 
 /** @return Display name of a theme ("?" if id is out of range) */
 const char* getMatrix8x8ThemeNameById(int id);

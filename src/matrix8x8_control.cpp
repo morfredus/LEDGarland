@@ -7,6 +7,7 @@
 #include "garland_control.h"
 #include "nvs_store.h"
 #include "matrix8x8_internal.h"
+#include "matrix_custom.h"
 
 // =============================================================================
 // GLOBAL VARIABLES
@@ -62,8 +63,9 @@ const AnimationInfo ANIMATIONS[] = {
     {"Campfire", animateCampfire, MATRIX_THEME_MODERN},
     {"Radar", animateRadar, MATRIX_THEME_MODERN},
     {"Auto", nullptr, MATRIX_THEME_ALL},
+    {"Perso", animateCustom, MATRIX_THEME_CUSTOM},
 };
-const char* const THEME_NAMES[MATRIX_THEME_COUNT] = {"Toutes", "Noël", "Fête", "Pâques", "Moderne"};
+const char* const THEME_NAMES[MATRIX_THEME_COUNT] = {"Toutes", "Noël", "Fête", "Pâques", "Moderne", "Perso"};
 
 static_assert(sizeof(ANIMATIONS) / sizeof(ANIMATIONS[0]) == MATRIX_ANIM_COUNT,
               "ANIMATIONS doit avoir une entrée par valeur de Matrix8x8Animation");
@@ -80,16 +82,34 @@ static unsigned long matrixAnimationIntervalMs = DEFAULT_MATRIX_ANIM_INTERVAL;  
 static bool matrixEnabled = true;
 static bool autoModeActive = false;  // Flag to track if auto mode is active
 
+static uint8_t savedCustomId = 255;  // Custom animation restored at boot (255 = none)
+
+/** True when Auto should step through the user's own animations. */
+static bool customThemeActive() {
+    return matrixTheme == MATRIX_THEME_CUSTOM && customCount() > 0;
+}
+
 /** First real animation of the theme, searching from `from` (inclusive) and wrapping around; skips OFF and AUTO. */
 static Matrix8x8Animation nextAnimationInTheme(uint8_t from) {
     const uint8_t realCount = MATRIX_ANIM_AUTO - 1;  // animations 1 .. AUTO-1
+    // Custom theme without any custom animation behaves like "all"
+    const bool all = matrixTheme == MATRIX_THEME_ALL || matrixTheme == MATRIX_THEME_CUSTOM;
     for (uint8_t i = 0; i < realCount; i++) {
         const uint8_t id = 1 + (from - 1 + i) % realCount;
-        if (matrixTheme == MATRIX_THEME_ALL || ANIMATIONS[id].theme == matrixTheme) {
+        if (all || ANIMATIONS[id].theme == matrixTheme) {
             return static_cast<Matrix8x8Animation>(id);
         }
     }
     return MATRIX_ANIM_STAR;  // unreachable: every theme has animations
+}
+
+/** Animation Auto shows first (`first`) or next; with the custom theme it loads the next custom animation. */
+static Matrix8x8Animation autoNext(bool first) {
+    if (customThemeActive()) {
+        customSelect(customNextId(first ? -1 : customSelected()));
+        return MATRIX_ANIM_CUSTOM;
+    }
+    return nextAnimationInTheme(first ? 1 : activeAnimation + 1);
 }
 
 // =============================================================================
@@ -108,6 +128,7 @@ void loadMatrix8x8Settings() {
         currentAnimation = static_cast<Matrix8x8Animation>(value8);
         LOG_PRINTF("[RESTORE] - Matrix - %s\n", ANIMATIONS[currentAnimation].name);
     }
+    if (nvs.get("custom_id", value8)) savedCustomId = value8;
     if (nvs.get("theme", value8) && value8 < MATRIX_THEME_COUNT) {
         matrixTheme = static_cast<MatrixTheme>(value8);
         LOG_PRINTF("Matrix theme restored: %s\n", THEME_NAMES[matrixTheme]);
@@ -130,6 +151,7 @@ void saveMatrix8x8Settings() {
     }
     nvs.set("animation", static_cast<uint8_t>(currentAnimation));
     nvs.set("theme", static_cast<uint8_t>(matrixTheme));
+    nvs.set("custom_id", static_cast<uint8_t>(customSelected() < 0 ? 255 : customSelected()));
     nvs.set("brightness", matrixBrightness);
     nvs.set("anim_interval", static_cast<uint32_t>(matrixAnimationIntervalMs));
     LOG_PRINTLN(nvs.commit() ? "✓ Matrix settings saved to NVS" : "✗ Error saving matrix settings");
@@ -146,8 +168,10 @@ void setupMatrix8x8() {
     matrix.begin();
     matrix.show();  // Clear all pixels
 
-    // Load saved settings from NVS
+    // Load custom animations and saved settings
+    customBegin();
     loadMatrix8x8Settings();
+    if (currentAnimation == MATRIX_ANIM_CUSTOM && !customSelect(savedCustomId)) currentAnimation = MATRIX_ANIM_STAR;
 
     // Apply loaded brightness
     matrix.setBrightness(matrixBrightness);
@@ -155,7 +179,7 @@ void setupMatrix8x8() {
     // Initialize auto mode if needed (based on loaded animation)
     if (currentAnimation == MATRIX_ANIM_AUTO) {
         autoModeActive = true;
-        activeAnimation = nextAnimationInTheme(1);
+        activeAnimation = autoNext(true);
         autoModeChangeTime = millis();
         LOG_PRINTLN("Auto Mode enabled at startup");
     } else if (currentAnimation == MATRIX_ANIM_OFF) {
@@ -179,6 +203,12 @@ void updateMatrix8x8() {
         return;
     }
     lastMatrixUpdate = now;
+
+    // Aperçu en direct de l'éditeur : prioritaire sur tout le reste, même matrice éteinte
+    if (customPreviewRender()) {
+        yield();
+        return;
+    }
 
     // Get current garland mode to determine matrix behavior
     GarlandMode mode = getGarlandMode();
@@ -211,7 +241,7 @@ void updateMatrix8x8() {
         unsigned long interval = getMatrix8x8AnimationIntervalMs();  // Matrix-specific interval
         if (elapsed > interval) {
             // Next animation of the selected theme (wraps around)
-            activeAnimation = nextAnimationInTheme(activeAnimation + 1);
+            activeAnimation = autoNext(false);
             animationStartTime = millis();
             autoModeChangeTime = millis();
             LOG_PRINTF("[AUTO] - Matrix - %s (%lu ms)\n", ANIMATIONS[activeAnimation].name, interval);
@@ -227,6 +257,8 @@ void updateMatrix8x8() {
 }
 
 void setMatrix8x8Animation(Matrix8x8Animation animation) {
+    // CUSTOM needs a loaded animation: take the first one, or ignore the request if there is none
+    if (animation == MATRIX_ANIM_CUSTOM && customSelected() < 0 && !customSelect(customNextId(-1))) return;
     currentAnimation = animation;
     animationStartTime = millis();
 
@@ -237,7 +269,7 @@ void setMatrix8x8Animation(Matrix8x8Animation animation) {
     } else if (animation == MATRIX_ANIM_AUTO) {
         // Enable auto mode
         autoModeActive = true;
-        activeAnimation = nextAnimationInTheme(1);  // Start with first animation of the theme
+        activeAnimation = autoNext(true);  // Start with first animation of the theme
         autoModeChangeTime = millis();
         matrixEnabled = true;
         LOG_PRINTF("[AUTO] - Matrix - %s (auto mode started)\n", ANIMATIONS[activeAnimation].name);
@@ -260,22 +292,54 @@ Matrix8x8Animation getMatrix8x8Animation() {
 }
 
 const char* getMatrix8x8AnimationName() {
-    return ANIMATIONS[currentAnimation].name;
+    return getMatrix8x8AnimationNameById(currentAnimation);
 }
 
 const char* getMatrix8x8AnimationNameById(int id) {
-    if (id >= 0 && id < MATRIX_ANIM_COUNT) {
-        return ANIMATIONS[id].name;
-    }
-    return "?";
+    if (id < 0 || id >= MATRIX_ANIM_COUNT) return "?";
+    if (id == MATRIX_ANIM_CUSTOM && customSelected() >= 0) return customName(customSelected());
+    return ANIMATIONS[id].name;
 }
 
 void nextMatrix8x8Animation() {
-    uint8_t next = (uint8_t)currentAnimation + 1;
-    if (next >= MATRIX_ANIM_COUNT) {
-        next = 0;
+    // Custom animations come after the built-in ones and are stepped through one by one
+    if (currentAnimation == MATRIX_ANIM_CUSTOM) {
+        const int next = customNextId(customSelected());
+        if (next > customSelected()) {
+            playMatrix8x8Custom(next);
+        } else {
+            setMatrix8x8Animation(MATRIX_ANIM_OFF);  // past the last one: wrap around
+        }
+        return;
     }
+    uint8_t next = (uint8_t)currentAnimation + 1;
+    if (next == MATRIX_ANIM_CUSTOM) {
+        const int first = customNextId(-1);
+        if (first >= 0) {
+            playMatrix8x8Custom(first);
+            return;
+        }
+        next = MATRIX_ANIM_COUNT;
+    }
+    if (next >= MATRIX_ANIM_COUNT) next = 0;
     setMatrix8x8Animation((Matrix8x8Animation)next);
+}
+
+bool playMatrix8x8Custom(uint8_t id) {
+    if (!customSelect(id)) return false;
+    setMatrix8x8Animation(MATRIX_ANIM_CUSTOM);
+    return true;
+}
+
+bool deleteMatrix8x8Custom(uint8_t id) {
+    if (!customDelete(id)) return false;
+    // The playing animation disappeared: move on to another custom one, or to a built-in one
+    if (currentAnimation == MATRIX_ANIM_CUSTOM && customSelected() < 0) {
+        if (!playMatrix8x8Custom(customNextId(id))) setMatrix8x8Animation(MATRIX_ANIM_STAR);
+    } else if (autoModeActive && customThemeActive() && customSelected() < 0) {
+        setMatrix8x8Animation(MATRIX_ANIM_AUTO);  // restart Auto on what is left
+    }
+    return true;
 }
 
 void matrix8x8Off() {

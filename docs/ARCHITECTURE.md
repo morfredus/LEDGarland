@@ -1,4 +1,4 @@
-# Architecture (v5.8.0)
+# Architecture (v5.9.0)
 
 ## Principles
 
@@ -25,6 +25,7 @@ garland_control  matrix8x8_control   network_manager   display_presenter
 | `garland_control` | Garland animations (TB6612FNG, PWM), operating modes, intro animation, motion sensor (PIR/RCWL auto-detection), garland settings in NVS | `board_config`, `nvs_store` |
 | `matrix8x8_control` | Matrix state, Auto mode, brightness, scheduling (one frame every 15 ms), matrix settings in NVS, public API | `garland_control` (mode), `nvs_store` |
 | `matrix8x8_animations` | One `animateXxx()` render function per animation, and the 8x8 bitmaps | `matrix8x8_internal.h` (private) |
+| `matrix_custom` | Custom animations: LittleFS storage (`/anims/<id>.json`), validation, `animateCustom()` rendering. See [MATRIX_ANIMATIONS.md](MATRIX_ANIMATIONS.md) | `matrix8x8_internal.h`, LittleFS |
 | `device_settings` | Device name (mDNS) and OLED display mode, with validation and NVS persistence | `nvs_store` |
 | `network_manager` | Multi-network Wi-Fi, background reconnection every 10 s, mDNS, ArduinoOTA; starts the web server once Wi-Fi is up | `web_interface`, `device_settings`, `secrets.h` |
 | `web_interface` | HTTP routes, JSON state, web OTA upload | garland, matrix, `device_settings`, `display_presenter` |
@@ -71,6 +72,13 @@ All routes are served on port 80. Routes that change state or destroy data accep
 | `/matrix_brightness` | GET | `value` 0..255 | Matrix brightness |
 | `/matrix_interval` | GET | `ms` | Matrix Auto interval |
 | `/display_mode` | GET | `id` | OLED mode (animated / static / off) |
+| `/matrix` | GET | | Custom animation editor page |
+| `/api/anims` | GET | | List of custom animations (JSON) |
+| `/api/anim` | GET | `id` | One custom animation (JSON) |
+| `/api/anim` | POST | `id` (optional), JSON body | Create / replace a custom animation |
+| `/api/anim_delete`, `/api/anim_play` | POST | `id` | Delete / play a custom animation |
+| `/api/preview` | POST | JSON `{palette, px}` | Show the frame being edited live on the matrix (expires after 4 s) |
+| `/api/preview_stop` | POST | | Stop the live preview |
 | `/device_name` | GET, POST | `name` (POST) | Read / change the mDNS name (`[A-Za-z0-9_-]`, 1-32 chars) |
 | `/save`, `/load` | POST | | Persist / reload garland and matrix settings |
 | `/erase` | POST | | Erase NVS |
@@ -90,6 +98,10 @@ There is **no authentication** on the web interface or on OTA: deploy on a trust
 The web UI, Auto mode, button cycling and persistence pick the new animation up from the table and the enum.
 
 **Garland** (`garland_control`): add the enum value before `ANIM_AUTO`, a name in `animationNames`, the function, and its entry in `ANIMATION_RUNNERS` (also guarded by a `static_assert`).
+
+## File storage (LittleFS)
+
+Custom animations are files on the `spiffs` partition (1.4 MB with `default.csv`), mounted by `customBegin()` at boot (formatted on first run). A firmware update does not erase it.
 
 ## Build environments
 

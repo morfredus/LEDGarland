@@ -17,6 +17,14 @@
  * | /display_mode?id=             | GET     | Mode de l'écran OLED                   |
  * | /device_name                  | GET/POST| Nom mDNS (POST : name=)                |
  * | /save, /load, /erase, /reboot | POST    | Persistance et redémarrage             |
+ * | /matrix                       | GET     | Éditeur d'animations perso (page)      |
+ * | /api/anims                    | GET     | Liste des animations perso (JSON)      |
+ * | /api/anim?id=                 | GET     | Une animation perso (JSON)             |
+ * | /api/anim[?id=]               | POST    | Créer / remplacer (corps JSON)         |
+ * | /api/anim_delete?id=          | POST    | Supprimer une animation perso          |
+ * | /api/anim_play?id=            | POST    | Jouer une animation perso              |
+ * | /api/preview                 | POST    | Aperçu en direct d'une image (éditeur) |
+ * | /api/preview_stop             | POST    | Arrêter l'aperçu en direct             |
  * | /update                       | GET/POST| Page et envoi de firmware (OTA web)    |
  */
 #ifndef WEB_INTERFACE_H

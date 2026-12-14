@@ -21,6 +21,12 @@ String generateDashboardPage(uint32_t chipId, uint32_t flashSize, uint32_t flash
     html += "<div class='header'><h1>🎄 LED Garland Control v" + String(PROJECT_VERSION) + "</h1>";
     html += "<div class='view-toggle'><span class='toggle-label'>Mode compact</span><label class='switch'><input type='checkbox' id='compactToggle'><span class='slider'></span></label></div></div>";
     
+    // Onglets : tableau de bord / éditeur de matrice
+    html += "<div style='display:flex;gap:8px;margin:-10px 0 18px;'>";
+    html += "<a href='/' style='flex:1;text-align:center;padding:12px;border-radius:12px 12px 0 0;background:#fff;color:#b71c1c;text-decoration:none;font-weight:700;'>📊 Tableau de bord</a>";
+    html += "<a href='/matrix' style='flex:1;text-align:center;padding:12px;border-radius:12px 12px 0 0;background:rgba(255,255,255,.55);color:#333;text-decoration:none;font-weight:700;'>🎨 Éditeur de matrice</a>";
+    html += "</div>";
+
     // ============================================================================
     // CARTE 1 : ANIMATIONS GUIRLANDE (EN PREMIER)
     // ============================================================================
@@ -60,13 +66,18 @@ String generateDashboardPage(uint32_t chipId, uint32_t flashSize, uint32_t flash
     html += "<div style='font-weight:bold;margin-bottom:8px;color:#1b5e20;font-size:14px;'>🎬 Animation</div>";
     html += "<div class='radio-grid'>";
     for (int i = 0; i < MATRIX_ANIM_COUNT; i++) {
+        if (i == MATRIX_ANIM_CUSTOM) continue;  // les animations perso sont listées ci-dessous
         bool isSelected = (i == (int)getMatrix8x8Animation());
         html += "<div class='radio-item" + String(isSelected ? " selected" : "") + "'>";
         html += "<input type='radio' id='matrixAnim" + String(i) + "' name='matrixAnim' value='" + String(i) + "' onchange='changeMatrixAnimation(" + String(i) + ")'" + String(isSelected ? " checked" : "") + ">";
         html += "<label for='matrixAnim" + String(i) + "'>" + String(getMatrix8x8AnimationNameById(i)) + "</label>";
         html += "</div>";
     }
-    html += "</div></div>";
+    html += "</div>";
+    // Animations perso : liste chargée par le navigateur depuis /api/anims
+    html += "<div style='font-weight:bold;margin:15px 0 8px;color:#1b5e20;font-size:14px;'>✨ Mes animations <a href='/matrix' style='font-weight:normal;font-size:12px;margin-left:8px;'>créer / modifier</a></div>";
+    html += "<div class='radio-grid' id='custom-list'><span style='color:#777;font-size:13px;'>Chargement…</span></div>";
+    html += "</div>";
 
     // ============================================================================
     // CARTE 3 : MODE DE FONCTIONNEMENT (RÉORGANISÉ EN 3 ZONES)
@@ -229,6 +240,19 @@ String generateDashboardPage(uint32_t chipId, uint32_t flashSize, uint32_t flash
     html += "  document.getElementById('current-matrix').textContent = document.getElementById('matrixAnim' + autoId).nextElementSibling.textContent;";
     html += "  document.querySelectorAll('[name=\"matrixAnim\"],[name=\"matrixTheme\"]').forEach(item => { item.parentElement.classList.remove('selected'); if(item.checked) item.parentElement.classList.add('selected'); });";
     html += "}";
+    html += "function loadCustomAnims() {";
+    html += "  fetch('/api/anims').then(r => r.json()).then(list => {";
+    html += "    var box = document.getElementById('custom-list'); box.textContent = '';";
+    html += "    if (!list.length) { box.textContent = 'Aucune animation perso.'; return; }";
+    html += "    list.forEach(a => {";
+    html += "      var d = document.createElement('div'); d.className = 'radio-item'; d.style.cursor = 'pointer';";
+    html += "      var l = document.createElement('label'); l.style.cursor = 'pointer'; l.textContent = '▶ ' + a.name; d.appendChild(l);";
+    html += "      d.onclick = function() { fetch('/api/anim_play?id=' + a.id, {method: 'POST'}); showNotification('✓ ' + a.name); document.getElementById('current-matrix').textContent = a.name; document.querySelectorAll('[name=\"matrixAnim\"]').forEach(i => { i.checked = false; i.parentElement.classList.remove('selected'); }); };";
+    html += "      box.appendChild(d);";
+    html += "    });";
+    html += "  }).catch(() => { document.getElementById('custom-list').textContent = 'Liste indisponible.'; });";
+    html += "}";
+    html += "document.addEventListener('DOMContentLoaded', loadCustomAnims);";
     html += "function updateBrightnessValue(val) { document.getElementById('brightnessValue').textContent = val; }";
     html += "function applyMatrixBrightness(val) { fetch('/matrix_brightness?value=' + val); showNotification('✓ Luminosité : ' + val); }";
     

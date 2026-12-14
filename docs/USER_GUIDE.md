@@ -87,7 +87,8 @@ Example: `192.168.1.100`
 - **Actions**: Save, Restore, Erase configuration buttons
 
 #### 2. 8x8 NeoPixel Matrix Card
-- **Theme selection**: All / Christmas / Party / Easter / Modern, played in Auto mode
+- **Theme selection**: All / Christmas / Party / Easter / Modern / Custom, played in Auto mode
+- **My animations**: your own animations (one click to play); the **Matrix editor** tab creates and edits them, see [MATRIX_ANIMATIONS.md](MATRIX_ANIMATIONS.md)
 - **Animation Selection**: 39 festive animations (radio buttons, 2 columns)
 - **Brightness Control**: Slider (0-255) with live preview
 - **Current Animation Display**: Shows active animation name

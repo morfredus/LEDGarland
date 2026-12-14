@@ -1,3 +1,16 @@
+# [5.9.0] - 2026-12-14
+
+### Ajouté
+1. **Éditeur de matrice** (nouvel onglet « Éditeur de matrice », `/matrix`) : dessin d'animations perso pixel par pixel avec palette de couleurs, plusieurs images et durée par image, aperçu en direct ; enregistrer, modifier, copier et supprimer (16 animations max)
+2. Les animations perso sont stockées en flash (LittleFS), survivent aux redémarrages et aux mises à jour du firmware ; elles sont listées dans le tableau de bord (« Mes animations »), parcourues par le nouveau thème **Perso** et par le bouton physique
+3. Nouvelles routes `/matrix`, `/api/anims`, `/api/anim`, `/api/anim_delete`, `/api/anim_play` ; toute entrée est validée sur l'appareil
+4. **Affichage en direct sur la matrice** pendant l'édition : l'image dessinée est reproduite en temps réel sur la matrice physique (`/api/preview`, `/api/preview_stop`) ; il expire tout seul 4 s après la fermeture de l'éditeur
+5. Analyse des animations intégrées et documentation du format perso : `docs/MATRIX_ANIMATIONS_FR.md`
+
+### Modifié
+6. `board_build.filesystem = littlefs` ; nouveau module `matrix_custom` ; `MATRIX_ANIM_CUSTOM` ajouté après `MATRIX_ANIM_AUTO` pour que les ids sauvegardés restent valides
+7. Sauvegarde des sources d'animations avant ce changement dans `backup/animations-v5.8.0/` (et tag `v5.8.0`)
+
 # [5.8.0] - 2026-12-14
 
 ### Ajouté

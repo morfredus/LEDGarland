@@ -11,6 +11,9 @@
 
 #include "display_oled.h"
 #include "display_presenter.h"
+#include "matrix_custom.h"
+#include "web_editor_page.h"
+#include "web_styles.h"
 #include "device_settings.h"
 #include "web_interface.h"
 #include <ArduinoJson.h>
@@ -202,6 +205,99 @@ static void handleSetDeviceName() {
     }
 }
 
+// --- Animations personnalisées (éditeur /matrix) ---
+
+/** Lit et valide l'argument `id` (emplacement d'animation perso). */
+static bool customIdArg(uint8_t& id) {
+    if (!server.hasArg("id")) return false;
+    const long v = server.arg("id").toInt();
+    if (v < 0 || v >= CUSTOM_MAX_ANIMATIONS) return false;
+    id = static_cast<uint8_t>(v);
+    return true;
+}
+
+/** Page de l'éditeur : statique, envoyée en morceaux autour de la feuille de style du tableau de bord. */
+static void handleMatrixPage() {
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server.send(200, "text/html", "");
+    server.sendContent(EDITOR_PAGE_HEAD);
+    server.sendContent(WEB_STYLES);
+    server.sendContent(EDITOR_PAGE_BODY);
+    server.sendContent("");
+}
+
+static void handleAnimList() {
+    server.send(200, "application/json", customListJson());
+}
+
+static void handleAnimGet() {
+    uint8_t id;
+    String json;
+    if (!customIdArg(id) || !customRead(id, json)) {
+        server.send(404, "text/plain", "Animation introuvable");
+        return;
+    }
+    server.send(200, "application/json", json);
+}
+
+/** POST /api/anim[?id=N] : corps JSON ; crée une animation, ou remplace celle de l'emplacement N. */
+static void handleAnimSave() {
+    REQUIRE_POST();
+    int id = -1;
+    if (server.hasArg("id")) {
+        uint8_t slot;
+        if (!customIdArg(slot)) {
+            server.send(400, "text/plain", "Emplacement invalide");
+            return;
+        }
+        id = slot;
+    }
+    uint8_t saved = 0;
+    if (const char* err = customSave(id, server.arg("plain").c_str(), saved)) {
+        server.send(400, "text/plain", err);
+        return;
+    }
+    server.send(200, "application/json", "{\"id\":" + String(saved) + "}");
+}
+
+static void handleAnimDelete() {
+    REQUIRE_POST();
+    uint8_t id;
+    if (!customIdArg(id) || !deleteMatrix8x8Custom(id)) {
+        server.send(404, "text/plain", "Animation introuvable");
+        return;
+    }
+    refreshDisplay();
+    server.send(200, "text/plain", "Animation deleted");
+}
+
+/** POST /api/preview : corps JSON {palette, px}. Renvoyé en continu par l'éditeur tant qu'il est ouvert. */
+static void handleAnimPreview() {
+    REQUIRE_POST();
+    if (const char* err = customPreview(server.arg("plain").c_str())) {
+        server.send(400, "text/plain", err);
+        return;
+    }
+    server.send(204);
+}
+
+static void handleAnimPreviewStop() {
+    REQUIRE_POST();
+    customPreviewStop();
+    server.send(204);
+}
+
+static void handleAnimPlay() {
+    REQUIRE_POST();
+    uint8_t id;
+    if (!customIdArg(id) || !playMatrix8x8Custom(id)) {
+        server.send(404, "text/plain", "Animation introuvable");
+        return;
+    }
+    refreshDisplay();
+    server.send(200, "text/plain", "Playing");
+}
+
 void setupWebServer() {
     server.on("/", handleRoot);
     server.on("/reboot", handleReboot);
@@ -232,6 +328,15 @@ void setupWebServer() {
     server.on("/matrix_theme", []() {
         applyIntArg("id", 0, MATRIX_THEME_COUNT - 1, [](long v) { setMatrix8x8Theme(static_cast<MatrixTheme>(v)); refreshDisplay(); }, "Matrix theme changed");
     });
+    // Éditeur d'animations perso
+    server.on("/matrix", handleMatrixPage);
+    server.on("/api/anims", HTTP_GET, handleAnimList);
+    server.on("/api/anim", HTTP_GET, handleAnimGet);
+    server.on("/api/anim", HTTP_POST, handleAnimSave);
+    server.on("/api/anim_delete", handleAnimDelete);
+    server.on("/api/anim_play", handleAnimPlay);
+    server.on("/api/preview", handleAnimPreview);
+    server.on("/api/preview_stop", handleAnimPreviewStop);
     server.on("/matrix_brightness", []() {
         applyIntArg("value", 0, 255, [](long v) { setMatrix8x8Brightness(static_cast<uint8_t>(v)); }, "Matrix brightness changed");
     });

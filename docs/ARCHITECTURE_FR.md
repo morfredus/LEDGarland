@@ -1,4 +1,4 @@
-# Architecture (v5.8.0)
+# Architecture (v5.9.0)
 
 ## Principes
 
@@ -25,6 +25,7 @@ garland_control  matrix8x8_control   network_manager   display_presenter
 | `garland_control` | Animations de guirlande (TB6612FNG, PWM), modes, animation d'intro, capteur de mouvement (détection auto PIR/RCWL), réglages guirlande en NVS | `board_config`, `nvs_store` |
 | `matrix8x8_control` | État de la matrice, mode Auto, luminosité, ordonnancement (une image toutes les 15 ms), réglages matrice en NVS, API publique | `garland_control` (mode), `nvs_store` |
 | `matrix8x8_animations` | Une fonction `animateXxx()` par animation, et les bitmaps 8x8 | `matrix8x8_internal.h` (privé) |
+| `matrix_custom` | Animations perso : stockage LittleFS (`/anims/<id>.json`), validation, rendu `animateCustom()`. Voir [MATRIX_ANIMATIONS_FR.md](MATRIX_ANIMATIONS_FR.md) | `matrix8x8_internal.h`, LittleFS |
 | `device_settings` | Nom d'appareil (mDNS) et mode d'affichage OLED, avec validation et persistance NVS | `nvs_store` |
 | `network_manager` | Wi-Fi multi-réseaux, reconnexion en tâche de fond toutes les 10 s, mDNS, ArduinoOTA ; démarre le serveur web quand le Wi-Fi est là | `web_interface`, `device_settings`, `secrets.h` |
 | `web_interface` | Routes HTTP, état JSON, envoi OTA web | garland, matrix, `device_settings`, `display_presenter` |
@@ -71,6 +72,13 @@ Toutes les routes sont servies sur le port 80. Les routes qui modifient l'état 
 | `/matrix_brightness` | GET | `value` 0..255 | Luminosité de la matrice |
 | `/matrix_interval` | GET | `ms` | Intervalle Auto matrice |
 | `/display_mode` | GET | `id` | Mode OLED (animé / statique / éteint) |
+| `/matrix` | GET | | Page de l'éditeur d'animations perso |
+| `/api/anims` | GET | | Liste des animations perso (JSON) |
+| `/api/anim` | GET | `id` | Une animation perso (JSON) |
+| `/api/anim` | POST | `id` (option), corps JSON | Créer / remplacer une animation perso |
+| `/api/anim_delete`, `/api/anim_play` | POST | `id` | Supprimer / jouer une animation perso |
+| `/api/preview` | POST | JSON `{palette, px}` | Affiche en direct l'image en cours d'édition sur la matrice (expire après 4 s) |
+| `/api/preview_stop` | POST | | Arrêter l'aperçu en direct |
 | `/device_name` | GET, POST | `name` (POST) | Lire / changer le nom mDNS (`[A-Za-z0-9_-]`, 1-32 car.) |
 | `/save`, `/load` | POST | | Sauvegarder / recharger les réglages guirlande et matrice |
 | `/erase` | POST | | Effacer la NVS |
@@ -90,6 +98,10 @@ Il n'y a **aucune authentification** sur l'interface web ni sur l'OTA : à dépl
 L'interface web, le mode Auto, le cycle par bouton et la persistance reprennent la nouvelle animation depuis la table et l'enum.
 
 **Guirlande** (`garland_control`) : ajouter la valeur d'enum avant `ANIM_AUTO`, un nom dans `animationNames`, la fonction, et son entrée dans `ANIMATION_RUNNERS` (également protégée par un `static_assert`).
+
+## Stockage des fichiers (LittleFS)
+
+Les animations perso sont des fichiers de la partition `spiffs` (1,4 Mo avec `default.csv`), montée par `customBegin()` au démarrage (formatée au premier lancement). Une mise à jour du firmware ne l'efface pas.
 
 ## Environnements de compilation
 
