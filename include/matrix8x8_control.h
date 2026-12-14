@@ -74,6 +74,19 @@ enum Matrix8x8Animation {
     MATRIX_ANIM_COUNT           ///< Total number of animations
 };
 
+/**
+ * @enum MatrixTheme
+ * @brief Group of animations played by Auto mode (set with setMatrix8x8Theme())
+ */
+enum MatrixTheme {
+    MATRIX_THEME_ALL = 0,    ///< Every animation
+    MATRIX_THEME_CHRISTMAS,  ///< Christmas (Star ... Snowflake, Candy Cane ... Presents)
+    MATRIX_THEME_PARTY,      ///< New Year / party (Fireworks ... Disco Ball)
+    MATRIX_THEME_EASTER,     ///< Easter (Easter Egg ... Flowers)
+    MATRIX_THEME_MODERN,     ///< Abstract / modern (Rainbow Wave ... Radar)
+    MATRIX_THEME_COUNT       ///< Total number of themes
+};
+
 // =============================================================================
 // FUNCTION PROTOTYPES
 // =============================================================================
@@ -173,5 +186,17 @@ bool isMatrix8x8Active();
  * @return Current active animation ID
  */
 Matrix8x8Animation getActiveMatrix8x8Animation();
+
+/**
+ * @brief Select the animation group used by Auto mode, persist it and start Auto mode
+ * @param theme MATRIX_THEME_ALL plays everything; out-of-range values are ignored
+ */
+void setMatrix8x8Theme(MatrixTheme theme);
+
+/** @return Theme currently used by Auto mode */
+MatrixTheme getMatrix8x8Theme();
+
+/** @return Display name of a theme ("?" if id is out of range) */
+const char* getMatrix8x8ThemeNameById(int id);
 
 #endif // MATRIX8X8_CONTROL_H

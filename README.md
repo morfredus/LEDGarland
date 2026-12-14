@@ -1,6 +1,6 @@
 # LEDGarland
 
-**Version 5.7.0** · ESP32 firmware (PlatformIO / Arduino) · [Version française](README_FR.md)
+**Version 5.8.0** · ESP32 firmware (PlatformIO / Arduino) · [Version française](README_FR.md)
 
 Controller for a **2-wire bi-directional LED garland** (TB6612FNG driver) and an **8x8 NeoPixel matrix**, with a web dashboard, OTA updates, motion-triggered modes and an optional OLED screen.
 
@@ -8,7 +8,7 @@ Controller for a **2-wire bi-directional LED garland** (TB6612FNG driver) and an
 |---|---|
 | **Boards** | ESP32 Classic (DevKitC / IdeaSpark), ESP32 Wroom (DevKit V1), ESP32-S3 Mini, ESP32-S3 Super Mini |
 | **Garland** | 9 effects + Off + Auto, 8-bit PWM at 5 kHz |
-| **Matrix** | 39 festive and abstract animations, brightness 0-255 |
+| **Matrix** | 39 animations in 4 themes (Christmas, Party, Easter, Modern), played all together or by theme; brightness 0-255 |
 | **Control** | Web dashboard, 2 physical buttons, mDNS name (`garland.local` by default) |
 | **Sensors** | PIR HC-SR501 or RCWL-0516 radar, auto-detected |
 | **Persistence** | Settings saved in NVS and restored at boot |

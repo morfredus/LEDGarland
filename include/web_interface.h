@@ -11,6 +11,7 @@
  * | /auto_interval?ms=            | GET     | Intervalle du mode AUTO (guirlande)    |
  * | /motion_duration?ms=          | GET     | Durée d'allumage après détection       |
  * | /matrix_animation?id=         | GET     | Matrice : animation                    |
+ * | /matrix_theme?id=           | GET     | Matrice : thème du mode AUTO           |
  * | /matrix_brightness?value=     | GET     | Matrice : luminosité 0-255             |
  * | /matrix_interval?ms=          | GET     | Matrice : intervalle AUTO              |
  * | /display_mode?id=             | GET     | Mode de l'écran OLED                   |

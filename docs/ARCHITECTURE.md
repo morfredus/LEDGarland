@@ -1,4 +1,4 @@
-# Architecture (v5.7.0)
+# Architecture (v5.8.0)
 
 ## Principles
 
@@ -50,7 +50,7 @@ If Wi-Fi is unavailable at boot the garland works normally; `networkLoop()` retr
 |---|---|---|
 | `garland` | `mode`, `animation`, `autoInterval`, `motionDuration` | `garland_control` |
 | `garland` | `device_name`, `display_mode` | `device_settings` (kept in the same namespace for compatibility) |
-| `matrix8x8` | `animation`, `brightness`, `anim_interval` | `matrix8x8_control` |
+| `matrix8x8` | `animation`, `theme`, `brightness`, `anim_interval` | `matrix8x8_control` |
 
 Animation and mode ids are range-checked when loaded (an invalid one is ignored and the default kept); the matrix interval is clamped. `POST /erase` wipes the whole NVS partition.
 
@@ -67,6 +67,7 @@ All routes are served on port 80. Routes that change state or destroy data accep
 | `/auto_interval` | GET | `ms` | Garland Auto interval (clamped by the setter) |
 | `/motion_duration` | GET | `ms` | On-time after motion |
 | `/matrix_animation` | GET | `id` | Matrix animation |
+| `/matrix_theme` | GET | `id` 0..`MATRIX_THEME_COUNT`-1 | Theme played by Auto mode; starts Auto |
 | `/matrix_brightness` | GET | `value` 0..255 | Matrix brightness |
 | `/matrix_interval` | GET | `ms` | Matrix Auto interval |
 | `/display_mode` | GET | `id` | OLED mode (animated / static / off) |
@@ -84,7 +85,7 @@ There is **no authentication** on the web interface or on OTA: deploy on a trust
 
 1. Add `MATRIX_ANIM_MYNAME` to the `Matrix8x8Animation` enum in `matrix8x8_control.h`, **before** `MATRIX_ANIM_AUTO`.
 2. Write `void animateMyName()` in `matrix8x8_animations.cpp` (use `setPixel`, `clearMatrix`, `animationStartTime`..., end with `matrix.show()`) and declare it in `matrix8x8_internal.h`.
-3. Add `{"My Name", animateMyName}` to the `ANIMATIONS` table in `matrix8x8_control.cpp`, **at the same index as the enum value**. A `static_assert` fails the build if the table does not have exactly `MATRIX_ANIM_COUNT` entries; keep the order identical to the enum.
+3. Add `{"My Name", animateMyName, MATRIX_THEME_xxx}` (theme: see `MatrixTheme`) to the `ANIMATIONS` table in `matrix8x8_control.cpp`, **at the same index as the enum value**. A `static_assert` fails the build if the table does not have exactly `MATRIX_ANIM_COUNT` entries; keep the order identical to the enum.
 
 The web UI, Auto mode, button cycling and persistence pick the new animation up from the table and the enum.
 

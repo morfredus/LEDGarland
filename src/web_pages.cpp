@@ -45,6 +45,19 @@ String generateDashboardPage(uint32_t chipId, uint32_t flashSize, uint32_t flash
     html += "<div class='card-title'>🔲 Matrice LED 8x8";
     html += "<span style='float:right;font-size:0.85em;color:#43a047;font-weight:normal'>● <span id='current-matrix'>" + String(getMatrix8x8AnimationName()) + "</span></span>";
     html += "</div>";
+    // Thème : groupe d'animations joué par le mode Auto (choisir un thème lance Auto)
+    html += "<div style='margin-bottom:15px;'>";
+    html += "<div style='font-weight:bold;margin-bottom:8px;color:#1b5e20;font-size:14px;'>🎭 Lecture automatique par thème</div>";
+    html += "<div class='radio-grid' id='matrix-themes'>";
+    for (int i = 0; i < MATRIX_THEME_COUNT; i++) {
+        bool isSelected = (i == (int)getMatrix8x8Theme());
+        html += "<div class='radio-item" + String(isSelected ? " selected" : "") + "'>";
+        html += "<input type='radio' id='matrixTheme" + String(i) + "' name='matrixTheme' value='" + String(i) + "' onchange='changeMatrixTheme(" + String(i) + ")'" + String(isSelected ? " checked" : "") + ">";
+        html += "<label for='matrixTheme" + String(i) + "'>" + String(getMatrix8x8ThemeNameById(i)) + "</label>";
+        html += "</div>";
+    }
+    html += "</div></div>";
+    html += "<div style='font-weight:bold;margin-bottom:8px;color:#1b5e20;font-size:14px;'>🎬 Animation</div>";
     html += "<div class='radio-grid'>";
     for (int i = 0; i < MATRIX_ANIM_COUNT; i++) {
         bool isSelected = (i == (int)getMatrix8x8Animation());
@@ -206,6 +219,15 @@ String generateDashboardPage(uint32_t chipId, uint32_t flashSize, uint32_t flash
     html += "  showNotification('✓ ' + animName);";
     html += "  document.getElementById('current-matrix').textContent = animName;";
     html += "  document.querySelectorAll('[name=\"matrixAnim\"]').forEach(item => { item.parentElement.classList.remove('selected'); if(item.checked) item.parentElement.classList.add('selected'); });";
+    html += "}";
+    html += "function changeMatrixTheme(id) {";
+    html += "  var name = document.getElementById('matrixTheme' + id).nextElementSibling.textContent;";
+    html += "  fetch('/matrix_theme?id=' + id);";
+    html += "  showNotification('✓ Thème : ' + name);";
+    html += "  var autoId = " + String(MATRIX_ANIM_AUTO) + ";";
+    html += "  document.getElementById('matrixAnim' + autoId).checked = true;";
+    html += "  document.getElementById('current-matrix').textContent = document.getElementById('matrixAnim' + autoId).nextElementSibling.textContent;";
+    html += "  document.querySelectorAll('[name=\"matrixAnim\"],[name=\"matrixTheme\"]').forEach(item => { item.parentElement.classList.remove('selected'); if(item.checked) item.parentElement.classList.add('selected'); });";
     html += "}";
     html += "function updateBrightnessValue(val) { document.getElementById('brightnessValue').textContent = val; }";
     html += "function applyMatrixBrightness(val) { fetch('/matrix_brightness?value=' + val); showNotification('✓ Luminosité : ' + val); }";

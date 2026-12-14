@@ -87,6 +87,7 @@ Example: `192.168.1.100`
 - **Actions**: Save, Restore, Erase configuration buttons
 
 #### 2. 8x8 NeoPixel Matrix Card
+- **Theme selection**: All / Christmas / Party / Easter / Modern, played in Auto mode
 - **Animation Selection**: 39 festive animations (radio buttons, 2 columns)
 - **Brightness Control**: Slider (0-255) with live preview
 - **Current Animation Display**: Shows active animation name
@@ -195,7 +196,19 @@ The **garland** and **matrix** have **separate Auto mode intervals**:
 
 ## Matrix Animations
 
-**Total: 39 animations** (8x8 NeoPixel WS2812B-64 matrix)
+**Total: 39 animations** (8x8 NeoPixel WS2812B-64 matrix), grouped in themes:
+
+| Theme | Animations |
+|---|---|
+| **Christmas** (19) | Star, Meteor, Shooting Star, Santa, Tree, Bell, Snow, Gift, Candle, Snowflake, Candy Cane, Wreath, Stocking, Reindeer, Gingerbread, Hot Cocoa, Fireplace, Northern Lights, Presents |
+| **Party / New Year** (7) | Fireworks, Champagne, Countdown, Confetti, Clock, Party Popper, Disco Ball |
+| **Easter** (4) | Easter Egg, Bunny, Chick, Flowers |
+| **Modern** (9) | Rainbow Wave, Sparkle Rain, Plasma, Matrix Rain, Spiral, Heart, Stars Field, Campfire, Radar |
+| **All** | Every animation |
+
+### Playing a theme
+
+In the matrix card, **"Automatic playback by theme"** offers *All*, *Christmas*, *Party*, *Easter* and *Modern*. Choosing one starts the **Auto** animation, which then cycles only through that theme's animations, each for the matrix interval (5-300 s). The theme is saved and restored at boot; choosing **Auto** in the animation list afterwards plays the saved theme. Selecting a single animation plays it alone, regardless of the theme.
 
 See the web interface for the full list and live preview.
 

@@ -1,4 +1,4 @@
-# Architecture (v5.7.0)
+# Architecture (v5.8.0)
 
 ## Principes
 
@@ -50,7 +50,7 @@ Sans Wi-Fi au démarrage, la guirlande fonctionne normalement ; `networkLoop()` 
 |---|---|---|
 | `garland` | `mode`, `animation`, `autoInterval`, `motionDuration` | `garland_control` |
 | `garland` | `device_name`, `display_mode` | `device_settings` (même espace, pour la compatibilité) |
-| `matrix8x8` | `animation`, `brightness`, `anim_interval` | `matrix8x8_control` |
+| `matrix8x8` | `animation`, `theme`, `brightness`, `anim_interval` | `matrix8x8_control` |
 
 Les ids d'animation et de mode sont vérifiés au chargement (un id invalide est ignoré, la valeur par défaut est conservée) ; l'intervalle de la matrice est borné. `POST /erase` efface toute la partition NVS.
 
@@ -67,6 +67,7 @@ Toutes les routes sont servies sur le port 80. Les routes qui modifient l'état 
 | `/auto_interval` | GET | `ms` | Intervalle Auto guirlande (borné par le setter) |
 | `/motion_duration` | GET | `ms` | Durée d'allumage après mouvement |
 | `/matrix_animation` | GET | `id` | Animation de matrice |
+| `/matrix_theme` | GET | `id` 0..`MATRIX_THEME_COUNT`-1 | Thème joué par le mode Auto ; lance Auto |
 | `/matrix_brightness` | GET | `value` 0..255 | Luminosité de la matrice |
 | `/matrix_interval` | GET | `ms` | Intervalle Auto matrice |
 | `/display_mode` | GET | `id` | Mode OLED (animé / statique / éteint) |
@@ -84,7 +85,7 @@ Il n'y a **aucune authentification** sur l'interface web ni sur l'OTA : à dépl
 
 1. Ajouter `MATRIX_ANIM_MONNOM` à l'enum `Matrix8x8Animation` de `matrix8x8_control.h`, **avant** `MATRIX_ANIM_AUTO`.
 2. Écrire `void animateMonNom()` dans `matrix8x8_animations.cpp` (avec `setPixel`, `clearMatrix`, `animationStartTime`..., terminer par `matrix.show()`) et la déclarer dans `matrix8x8_internal.h`.
-3. Ajouter `{"Mon Nom", animateMonNom}` à la table `ANIMATIONS` de `matrix8x8_control.cpp`, **au même rang que la valeur d'enum**. Un `static_assert` fait échouer la compilation si la table n'a pas exactement `MATRIX_ANIM_COUNT` entrées ; gardez exactement l'ordre de l'enum.
+3. Ajouter `{"Mon Nom", animateMonNom, MATRIX_THEME_xxx}` (thème : voir `MatrixTheme`) à la table `ANIMATIONS` de `matrix8x8_control.cpp`, **au même rang que la valeur d'enum**. Un `static_assert` fait échouer la compilation si la table n'a pas exactement `MATRIX_ANIM_COUNT` entrées ; gardez exactement l'ordre de l'enum.
 
 L'interface web, le mode Auto, le cycle par bouton et la persistance reprennent la nouvelle animation depuis la table et l'enum.
 

@@ -81,6 +81,8 @@ static void handleStatus() {
     doc["motion_duration_ms"] = getMotionTriggerDurationMs();
     doc["matrix_animation"] = getMatrix8x8AnimationName();
     doc["matrix_animation_id"] = (int)getMatrix8x8Animation();
+    doc["matrix_theme"] = getMatrix8x8ThemeNameById(getMatrix8x8Theme());
+    doc["matrix_theme_id"] = (int)getMatrix8x8Theme();
     doc["matrix_brightness"] = getMatrix8x8Brightness();
     doc["matrix_interval_ms"] = getMatrix8x8AnimationIntervalMs();
     doc["display_mode"] = getDisplayModeName();
@@ -226,6 +228,9 @@ void setupWebServer() {
     });
     server.on("/matrix_animation", []() {
         applyIntArg("id", 0, MATRIX_ANIM_COUNT - 1, [](long v) { setMatrix8x8Animation(static_cast<Matrix8x8Animation>(v)); refreshDisplay(); }, "Matrix animation changed");
+    });
+    server.on("/matrix_theme", []() {
+        applyIntArg("id", 0, MATRIX_THEME_COUNT - 1, [](long v) { setMatrix8x8Theme(static_cast<MatrixTheme>(v)); refreshDisplay(); }, "Matrix theme changed");
     });
     server.on("/matrix_brightness", []() {
         applyIntArg("value", 0, 255, [](long v) { setMatrix8x8Brightness(static_cast<uint8_t>(v)); }, "Matrix brightness changed");

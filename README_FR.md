@@ -1,6 +1,6 @@
 # LEDGarland
 
-**Version 5.7.0** · Firmware ESP32 (PlatformIO / Arduino) · [English version](README.md)
+**Version 5.8.0** · Firmware ESP32 (PlatformIO / Arduino) · [English version](README.md)
 
 Contrôleur pour une **guirlande LED bi-directionnelle à 2 fils** (driver TB6612FNG) et une **matrice NeoPixel 8x8**, avec tableau de bord web, mises à jour OTA, modes déclenchés par détection de mouvement et écran OLED optionnel.
 
@@ -8,7 +8,7 @@ Contrôleur pour une **guirlande LED bi-directionnelle à 2 fils** (driver TB661
 |---|---|
 | **Cartes** | ESP32 Classic (DevKitC / IdeaSpark), ESP32 Wroom (DevKit V1), ESP32-S3 Mini, ESP32-S3 Super Mini |
 | **Guirlande** | 9 effets + Off + Auto, PWM 8 bits à 5 kHz |
-| **Matrice** | 39 animations festives et abstraites, luminosité 0-255 |
+| **Matrice** | 39 animations en 4 thèmes (Noël, Fête, Pâques, Moderne), jouées toutes ensemble ou par thème ; luminosité 0-255 |
 | **Commande** | Interface web, 2 boutons physiques, nom mDNS (`garland.local` par défaut) |
 | **Capteurs** | PIR HC-SR501 ou radar RCWL-0516, détection automatique |
 | **Persistance** | Réglages sauvegardés en NVS et restaurés au démarrage |

@@ -134,6 +134,20 @@ Cette animation est accessible dans la liste des animations matrice via l’inte
 
 ---
 
+### 🎭 Lecture de la matrice par thème
+
+Les 39 animations de la matrice sont regroupées en thèmes :
+
+| Thème | Animations |
+|---|---|
+| **Noël** (19) | Star, Meteor, Shooting Star, Santa, Tree, Bell, Snow, Gift, Candle, Snowflake, Candy Cane, Wreath, Stocking, Reindeer, Gingerbread, Hot Cocoa, Fireplace, Northern Lights, Presents |
+| **Fête / Nouvel An** (7) | Fireworks, Champagne, Countdown, Confetti, Clock, Party Popper, Disco Ball |
+| **Pâques** (4) | Easter Egg, Bunny, Chick, Flowers |
+| **Moderne** (9) | Rainbow Wave, Sparkle Rain, Plasma, Matrix Rain, Spiral, Heart, Stars Field, Campfire, Radar |
+| **Toutes** | Toutes les animations |
+
+Dans la carte matrice, **« Lecture automatique par thème »** propose *Toutes*, *Noël*, *Fête*, *Pâques* et *Moderne*. Choisir un thème lance l'animation **Auto**, qui ne parcourt alors que les animations de ce thème, chacune pendant l'intervalle matrice (5-300 s). Le thème est sauvegardé et restauré au démarrage ; choisir ensuite **Auto** dans la liste rejoue le thème enregistré. Sélectionner une animation seule la joue en continu, quel que soit le thème.
+
 ### ⚠️ Important : Les modes AUTO guirlande et matrice sont indépendants (v5.1.1)
 Depuis la version 5.1.1, la **guirlande** et la **matrice** possèdent des **intervalles de mode AUTO séparés** :
 

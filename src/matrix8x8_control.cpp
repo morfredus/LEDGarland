@@ -19,64 +19,78 @@ uint8_t animationPhase = 0;
 int8_t animationPosition = 0;
 uint8_t animationCounter = 0;
 
-/** Table indexée par Matrix8x8Animation : nom affiché + fonction de rendu (nul pour OFF et AUTO). */
+/** Table indexée par Matrix8x8Animation : nom affiché, fonction de rendu (nul pour OFF et AUTO), thème. */
 const AnimationInfo ANIMATIONS[] = {
-    {"Off", nullptr},
-    {"Star", animateStar},
-    {"Meteor", animateMeteor},
-    {"Shooting Star", animateShootingStar},
-    {"Santa", animateSanta},
-    {"Tree", animateTree},
-    {"Bell", animateBell},
-    {"Snow", animateSnow},
-    {"Gift", animateGift},
-    {"Candle", animateCandle},
-    {"Snowflake", animateSnowflake},
-    {"Candy Cane", animateCandyCane},
-    {"Wreath", animateWreath},
-    {"Stocking", animateStocking},
-    {"Reindeer", animateReindeer},
-    {"Gingerbread", animateGingerbread},
-    {"Hot Cocoa", animateHotCocoa},
-    {"Fireplace", animateFireplace},
-    {"Northern Lights", animateNorthernLights},
-    {"Presents", animatePresents},
-    {"Fireworks", animateFireworks},
-    {"Champagne", animateChampagne},
-    {"Countdown", animateCountdown},
-    {"Confetti", animateConfetti},
-    {"Clock", animateClock},
-    {"Party Popper", animatePartyPopper},
-    {"Disco Ball", animateDiscoBall},
-    {"Easter Egg", animateEasterEgg},
-    {"Bunny", animateBunny},
-    {"Chick", animateChick},
-    {"Flowers", animateFlowers},
-    {"Rainbow Wave", animateRainbowWave},
-    {"Sparkle Rain", animateSparkleRain},
-    {"Plasma", animatePlasma},
-    {"Matrix Rain", animateMatrixRain},
-    {"Spiral", animateSpiral},
-    {"Heart", animateHeart},
-    {"Stars Field", animateStarsField},
-    {"Campfire", animateCampfire},
-    {"Radar", animateRadar},
-    {"Auto", nullptr},
+    {"Off", nullptr, MATRIX_THEME_ALL},
+    {"Star", animateStar, MATRIX_THEME_CHRISTMAS},
+    {"Meteor", animateMeteor, MATRIX_THEME_CHRISTMAS},
+    {"Shooting Star", animateShootingStar, MATRIX_THEME_CHRISTMAS},
+    {"Santa", animateSanta, MATRIX_THEME_CHRISTMAS},
+    {"Tree", animateTree, MATRIX_THEME_CHRISTMAS},
+    {"Bell", animateBell, MATRIX_THEME_CHRISTMAS},
+    {"Snow", animateSnow, MATRIX_THEME_CHRISTMAS},
+    {"Gift", animateGift, MATRIX_THEME_CHRISTMAS},
+    {"Candle", animateCandle, MATRIX_THEME_CHRISTMAS},
+    {"Snowflake", animateSnowflake, MATRIX_THEME_CHRISTMAS},
+    {"Candy Cane", animateCandyCane, MATRIX_THEME_CHRISTMAS},
+    {"Wreath", animateWreath, MATRIX_THEME_CHRISTMAS},
+    {"Stocking", animateStocking, MATRIX_THEME_CHRISTMAS},
+    {"Reindeer", animateReindeer, MATRIX_THEME_CHRISTMAS},
+    {"Gingerbread", animateGingerbread, MATRIX_THEME_CHRISTMAS},
+    {"Hot Cocoa", animateHotCocoa, MATRIX_THEME_CHRISTMAS},
+    {"Fireplace", animateFireplace, MATRIX_THEME_CHRISTMAS},
+    {"Northern Lights", animateNorthernLights, MATRIX_THEME_CHRISTMAS},
+    {"Presents", animatePresents, MATRIX_THEME_CHRISTMAS},
+    {"Fireworks", animateFireworks, MATRIX_THEME_PARTY},
+    {"Champagne", animateChampagne, MATRIX_THEME_PARTY},
+    {"Countdown", animateCountdown, MATRIX_THEME_PARTY},
+    {"Confetti", animateConfetti, MATRIX_THEME_PARTY},
+    {"Clock", animateClock, MATRIX_THEME_PARTY},
+    {"Party Popper", animatePartyPopper, MATRIX_THEME_PARTY},
+    {"Disco Ball", animateDiscoBall, MATRIX_THEME_PARTY},
+    {"Easter Egg", animateEasterEgg, MATRIX_THEME_EASTER},
+    {"Bunny", animateBunny, MATRIX_THEME_EASTER},
+    {"Chick", animateChick, MATRIX_THEME_EASTER},
+    {"Flowers", animateFlowers, MATRIX_THEME_EASTER},
+    {"Rainbow Wave", animateRainbowWave, MATRIX_THEME_MODERN},
+    {"Sparkle Rain", animateSparkleRain, MATRIX_THEME_MODERN},
+    {"Plasma", animatePlasma, MATRIX_THEME_MODERN},
+    {"Matrix Rain", animateMatrixRain, MATRIX_THEME_MODERN},
+    {"Spiral", animateSpiral, MATRIX_THEME_MODERN},
+    {"Heart", animateHeart, MATRIX_THEME_MODERN},
+    {"Stars Field", animateStarsField, MATRIX_THEME_MODERN},
+    {"Campfire", animateCampfire, MATRIX_THEME_MODERN},
+    {"Radar", animateRadar, MATRIX_THEME_MODERN},
+    {"Auto", nullptr, MATRIX_THEME_ALL},
 };
+const char* const THEME_NAMES[MATRIX_THEME_COUNT] = {"Toutes", "Noël", "Fête", "Pâques", "Moderne"};
+
 static_assert(sizeof(ANIMATIONS) / sizeof(ANIMATIONS[0]) == MATRIX_ANIM_COUNT,
               "ANIMATIONS doit avoir une entrée par valeur de Matrix8x8Animation");
 }  // namespace m8x8
 
 using namespace m8x8;
 
-
 static Matrix8x8Animation currentAnimation = MATRIX_ANIM_STAR;  // Selected animation (for display/save)
 static Matrix8x8Animation activeAnimation = MATRIX_ANIM_STAR;   // Currently executing animation
 static unsigned long autoModeChangeTime = 0;  // Track last auto mode change
+static MatrixTheme matrixTheme = MATRIX_THEME_ALL;  // Group of animations played by Auto mode
 static uint8_t matrixBrightness = 128;  // Default brightness (50%)
 static unsigned long matrixAnimationIntervalMs = DEFAULT_MATRIX_ANIM_INTERVAL;  // Matrix animation interval (independent from garland)
 static bool matrixEnabled = true;
 static bool autoModeActive = false;  // Flag to track if auto mode is active
+
+/** First real animation of the theme, searching from `from` (inclusive) and wrapping around; skips OFF and AUTO. */
+static Matrix8x8Animation nextAnimationInTheme(uint8_t from) {
+    const uint8_t realCount = MATRIX_ANIM_AUTO - 1;  // animations 1 .. AUTO-1
+    for (uint8_t i = 0; i < realCount; i++) {
+        const uint8_t id = 1 + (from - 1 + i) % realCount;
+        if (matrixTheme == MATRIX_THEME_ALL || ANIMATIONS[id].theme == matrixTheme) {
+            return static_cast<Matrix8x8Animation>(id);
+        }
+    }
+    return MATRIX_ANIM_STAR;  // unreachable: every theme has animations
+}
 
 // =============================================================================
 // NVS PERSISTENCE
@@ -93,6 +107,10 @@ void loadMatrix8x8Settings() {
     if (nvs.get("animation", value8) && value8 < MATRIX_ANIM_COUNT) {
         currentAnimation = static_cast<Matrix8x8Animation>(value8);
         LOG_PRINTF("[RESTORE] - Matrix - %s\n", ANIMATIONS[currentAnimation].name);
+    }
+    if (nvs.get("theme", value8) && value8 < MATRIX_THEME_COUNT) {
+        matrixTheme = static_cast<MatrixTheme>(value8);
+        LOG_PRINTF("Matrix theme restored: %s\n", THEME_NAMES[matrixTheme]);
     }
     if (nvs.get("brightness", matrixBrightness)) {
         LOG_PRINTF("Matrix brightness restored: %d\n", matrixBrightness);
@@ -111,6 +129,7 @@ void saveMatrix8x8Settings() {
         return;
     }
     nvs.set("animation", static_cast<uint8_t>(currentAnimation));
+    nvs.set("theme", static_cast<uint8_t>(matrixTheme));
     nvs.set("brightness", matrixBrightness);
     nvs.set("anim_interval", static_cast<uint32_t>(matrixAnimationIntervalMs));
     LOG_PRINTLN(nvs.commit() ? "✓ Matrix settings saved to NVS" : "✗ Error saving matrix settings");
@@ -136,7 +155,7 @@ void setupMatrix8x8() {
     // Initialize auto mode if needed (based on loaded animation)
     if (currentAnimation == MATRIX_ANIM_AUTO) {
         autoModeActive = true;
-        activeAnimation = MATRIX_ANIM_STAR;
+        activeAnimation = nextAnimationInTheme(1);
         autoModeChangeTime = millis();
         LOG_PRINTLN("Auto Mode enabled at startup");
     } else if (currentAnimation == MATRIX_ANIM_OFF) {
@@ -191,13 +210,8 @@ void updateMatrix8x8() {
         unsigned long elapsed = millis() - autoModeChangeTime;
         unsigned long interval = getMatrix8x8AnimationIntervalMs();  // Matrix-specific interval
         if (elapsed > interval) {
-            // Move to next animation
-            uint8_t nextAnim = (uint8_t)activeAnimation + 1;
-            // Skip OFF (0) and AUTO (last), cycle from STAR (1) to RADAR (last-1)
-            if (nextAnim == MATRIX_ANIM_OFF || nextAnim >= MATRIX_ANIM_AUTO) {
-                nextAnim = MATRIX_ANIM_STAR;  // Loop back to first real animation
-            }
-            activeAnimation = (Matrix8x8Animation)nextAnim;
+            // Next animation of the selected theme (wraps around)
+            activeAnimation = nextAnimationInTheme(activeAnimation + 1);
             animationStartTime = millis();
             autoModeChangeTime = millis();
             LOG_PRINTF("[AUTO] - Matrix - %s (%lu ms)\n", ANIMATIONS[activeAnimation].name, interval);
@@ -223,7 +237,7 @@ void setMatrix8x8Animation(Matrix8x8Animation animation) {
     } else if (animation == MATRIX_ANIM_AUTO) {
         // Enable auto mode
         autoModeActive = true;
-        activeAnimation = MATRIX_ANIM_STAR;  // Start with first real animation
+        activeAnimation = nextAnimationInTheme(1);  // Start with first animation of the theme
         autoModeChangeTime = millis();
         matrixEnabled = true;
         LOG_PRINTF("[AUTO] - Matrix - %s (auto mode started)\n", ANIMATIONS[activeAnimation].name);
@@ -299,4 +313,19 @@ bool isMatrix8x8Active() {
 
 Matrix8x8Animation getActiveMatrix8x8Animation() {
     return activeAnimation;
+}
+
+void setMatrix8x8Theme(MatrixTheme theme) {
+    if (theme < 0 || theme >= MATRIX_THEME_COUNT) return;
+    matrixTheme = theme;
+    LOG_PRINTF("[CHANGE] - Matrix theme - %s\n", THEME_NAMES[theme]);
+    setMatrix8x8Animation(MATRIX_ANIM_AUTO);  // restarts Auto on the new theme and saves
+}
+
+MatrixTheme getMatrix8x8Theme() {
+    return matrixTheme;
+}
+
+const char* getMatrix8x8ThemeNameById(int id) {
+    return (id >= 0 && id < MATRIX_THEME_COUNT) ? THEME_NAMES[id] : "?";
 }

@@ -29,6 +29,7 @@ using AnimationFn = void (*)();
 struct AnimationInfo {
     const char* name;
     AnimationFn run;  ///< nul pour OFF et AUTO
+    MatrixTheme theme; ///< groupe joué par le mode Auto (ignoré pour OFF et AUTO)
 };
 
 /// Table indexée par Matrix8x8Animation (définie dans matrix8x8_control.cpp)

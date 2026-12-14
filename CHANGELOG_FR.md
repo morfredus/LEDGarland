@@ -1,3 +1,10 @@
+# [5.8.0] - 2026-12-14
+
+### Ajouté
+1. **Thèmes de matrice** : les 39 animations de la matrice sont regroupées en Noël, Fête (Nouvel An), Pâques et Moderne. Le mode Auto joue toutes les animations ou seulement le thème choisi
+2. Interface web : nouveau sélecteur « Lecture automatique par thème » dans la carte matrice (Toutes / Noël / Fête / Pâques / Moderne) ; choisir un thème lance Auto dessus. Nouvelle route `/matrix_theme?id=`, `matrix_theme` et `matrix_theme_id` dans `/status`
+3. Le thème choisi est sauvegardé en NVS (`matrix8x8/theme`) et restauré au démarrage
+
 # [5.7.0] - 2026-12-14
 
 ### Modifié

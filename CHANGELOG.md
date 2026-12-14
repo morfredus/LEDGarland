@@ -1,3 +1,10 @@
+# [5.8.0] - 2026-12-14
+
+### Added
+1. **Matrix themes**: the 39 matrix animations are grouped into Christmas, Party (New Year), Easter and Modern. Auto mode plays either all animations or only the selected theme
+2. Web UI: new "Automatic playback by theme" selector in the matrix card (All / Christmas / Party / Easter / Modern); choosing a theme starts Auto on it. New route `/matrix_theme?id=`, `matrix_theme` and `matrix_theme_id` in `/status`
+3. The selected theme is saved in NVS (`matrix8x8/theme`) and restored at boot
+
 # [5.7.0] - 2026-12-14
 
 ### Changed
