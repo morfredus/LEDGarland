@@ -1,100 +1,106 @@
-### Configuration Persistence (NVS)
+# Architecture (v5.7.0)
 
-The configuration (mode, animation, intervals) is stored in ESP32's NVS using the `loadGarlandSettings()` and `saveGarlandSettings()` functions (see `garland_control.cpp`).
+## Principles
 
-- On boot, `loadGarlandSettings()` is called after hardware setup to restore the last saved state.
-- Any change via UI or button triggers `saveGarlandSettings()`.
-- If NVS is empty or corrupted, defaults are used and saved.
+- **One module, one responsibility.** Each module has a header (public API, Doxygen comments) and a source file; modules interact only through headers.
+- **No blocking code in `loop()`.** Everything is paced with `millis()`. The only `delay()` calls are at boot and just before a reboot.
+- **Standard C++17.** `constexpr` constants, anonymous namespaces for file-private code, RAII for resources (`NvsStore`), tables instead of repeated `switch` statements.
+- **Single sources of truth.** Version in `platformio.ini`; defaults in `config.h`; pins in `board_config.h`.
 
-This ensures user settings are always restored after a reboot or power loss.
-# 📚 Architecture - LED-Garland-Anim v5.6.3
+## Modules
 
-## 🎯 Overview
-
-
-LED-Garland-Anim v5.6.x supports multiple official hardware platforms:
-
-- **ESP32 Classic (IdeaSpark/DevKitC)**
-- **ESP32 Wroom (DevKit V1)**
-- **ESP32-S3 Mini (esp32s3_mini)**
-- **ESP32-S3 Super Mini (esp32s3_supermini)**
-
-All features are available on each board, with automatic adaptation of the display (OLED or headless depending on platform).
-
-- **Web Interface**: Remote control and configuration
-- **Local Display**: OLED SSD1306 (I2C) when connected
-- **Physical Control**: Buttons for animation/mode changes
-- **Smart Modes**: Automatic management based on sensors
-- **TB6612FNG Module**: Bi-directional garland control
-- **Motion Sensor Auto-Detection**: PIR (HC-SR501) or Doppler radar (RCWL-0516) on board-specific pins (see PIN_MAPPING)
-
-## Modular Structure
-
-### 1. Garland Control Module (`garland_control.h/cpp`)
-
-**Responsibility**: Animation and operating mode management
-
-```cpp
-#include "garland_control.h"
-
-// Main functions:
-void setupGarland();                           // Initialization
-void updateGarland();                          // Update (called in loop)
-void setGarlandAnimation(GarlandAnimation);    // Change animation
-void setGarlandMode(GarlandMode);              // Change mode
-const char* getGarlandAnimationName();         // Current animation name
-const char* getGarlandModeName();              // Current mode name
-
-// GPIO naming convention:
-// BUTTON_BOOT, BUTTON_1, BUTTON_2, I2C_SDA, I2C_SCL, TB6612_PWMA, TB6612_AIN1, TB6612_AIN2, TB6612_STBY, MOTION_SENSOR_PIN, LED_BUILTIN
+```
+                         main.cpp  (setup / loop / buttons)
+     ┌──────────────┬───────────┴───────────┬─────────────────┐
+garland_control  matrix8x8_control   network_manager   display_presenter
+                    │   └ matrix8x8_animations    │         │
+                    │                       web_interface   display_oled
+                    └──────────┬───────────────────┘
+               device_settings · nvs_store · config · board_config
 ```
 
-**Animations (11 types)**:
-- `ANIM_OFF`: Garland disabled
-- `ANIM_FADE_ALTERNATE`: Smooth transition between direction A and B
-- `ANIM_BLINK_ALTERNATE`: Fast alternation between direction A and B
-- `ANIM_PULSE`: Simultaneous pulsation
-- `ANIM_BREATHING`: Slow breathing
-- `ANIM_STROBE`: Rapid stroboscopic flash
-- `ANIM_HEARTBEAT`: Double-beat pulsation (heartbeat)
-- `ANIM_WAVE`: Sinusoidal wave
-- `ANIM_SPARKLE`: Random sparkle
-- `ANIM_METEOR`: Meteor trail
-- `ANIM_AUTO`: Cycles all animations
+| Module | Responsibility | Depends on |
+|---|---|---|
+| `main.cpp` | Initialises modules in order, polls buttons, calls `update*()` and `networkLoop()`, refreshes the OLED | all public headers |
+| `garland_control` | Garland animations (TB6612FNG, PWM), operating modes, intro animation, motion sensor (PIR/RCWL auto-detection), garland settings in NVS | `board_config`, `nvs_store` |
+| `matrix8x8_control` | Matrix state, Auto mode, brightness, scheduling (one frame every 15 ms), matrix settings in NVS, public API | `garland_control` (mode), `nvs_store` |
+| `matrix8x8_animations` | One `animateXxx()` render function per animation, and the 8x8 bitmaps | `matrix8x8_internal.h` (private) |
+| `device_settings` | Device name (mDNS) and OLED display mode, with validation and NVS persistence | `nvs_store` |
+| `network_manager` | Multi-network Wi-Fi, background reconnection every 10 s, mDNS, ArduinoOTA; starts the web server once Wi-Fi is up | `web_interface`, `device_settings`, `secrets.h` |
+| `web_interface` | HTTP routes, JSON state, web OTA upload | garland, matrix, `device_settings`, `display_presenter` |
+| `web_pages` / `web_styles.h` | HTML/CSS of the dashboard and update page | garland, matrix, `device_settings` |
+| `display_oled` | U8g2 driver: boot screen, status screen, decorative animation. Knows no business module | `board_config` |
+| `display_presenter` | Reads garland/matrix/device state, formats it, calls `display_oled` | garland, matrix, `device_settings`, `display_oled` |
+| `nvs_store.h` | RAII wrapper over `nvs_open/get/set/commit/close` | ESP-IDF NVS |
 
-## Hardware Mapping
+## Boot sequence
 
-See [PIN_MAPPING.md](PIN_MAPPING.md) for full details. All the above platforms are officially supported.
+1. `Serial`, NVS initialisation (erased if full or incompatible).
+2. Buttons attached.
+3. `loadDeviceSettings()` → `setupDisplay()` → boot screen.
+4. `setupGarland()` (starts the 10 s intro) → `setupMatrix8x8()` (loads its own settings) → `loadGarlandSettings()`.
+5. `networkConnect()`: up to 10 s, progress shown on the boot screen. On success mDNS, ArduinoOTA and the web server start.
+6. `loop()`: buttons → garland → matrix → `networkLoop()` → heartbeat LED → OLED refresh (200 ms).
 
+If Wi-Fi is unavailable at boot the garland works normally; `networkLoop()` retries every 10 s and starts the services as soon as the connection succeeds.
 
-## Display System
+## Persistence (NVS)
 
-- OLED SSD1306 (72x40px)
-- Modern boot screen: project name, version, WiFi progress
-- Main UI: centered headers, compact info, animation zone
-- 11 animated visualizations (one per animation)
-- Real-time updates at 10 FPS
+| Namespace | Keys | Owner |
+|---|---|---|
+| `garland` | `mode`, `animation`, `autoInterval`, `motionDuration` | `garland_control` |
+| `garland` | `device_name`, `display_mode` | `device_settings` (kept in the same namespace for compatibility) |
+| `matrix8x8` | `animation`, `brightness`, `anim_interval` | `matrix8x8_control` |
 
-### Matrix Animation: Radar (since v5.5.0)
+Animation and mode ids are range-checked when loaded (an invalid one is ignored and the default kept); the matrix interval is clamped. `POST /erase` wipes the whole NVS partition.
 
-- The radar animation now features a single sweeping green ray with a fading trail.
-- Red blips appear only when the ray passes, never close to each other, and fade out smoothly.
-- Maximum 2 to 4 blips per sweep for realism.
-- No more random or clustered blips: all are triggered by the sweep.
+## Web API
 
-## Sensors & Buttons
+All routes are served on port 80. Routes that change state or destroy data accept **POST only** (a GET returns 405). Setting routes validate their integer argument and answer 400 when it is missing or out of range.
 
-- Motion sensor (PIR or RCWL-0516, GPIO 35, auto-detected)
-- User buttons (GPIO 16/17)
-- TB6612FNG driver (PWM, direction, standby)
+| Route | Method | Parameter | Effect |
+|---|---|---|---|
+| `/` | GET | | Dashboard |
+| `/status` | GET | | Full state as JSON |
+| `/animation` | GET | `id` 0..`ANIM_COUNT`-1 | Garland animation |
+| `/mode` | GET | `id` 0..`MODE_COUNT`-1 | Operating mode |
+| `/auto_interval` | GET | `ms` | Garland Auto interval (clamped by the setter) |
+| `/motion_duration` | GET | `ms` | On-time after motion |
+| `/matrix_animation` | GET | `id` | Matrix animation |
+| `/matrix_brightness` | GET | `value` 0..255 | Matrix brightness |
+| `/matrix_interval` | GET | `ms` | Matrix Auto interval |
+| `/display_mode` | GET | `id` | OLED mode (animated / static / off) |
+| `/device_name` | GET, POST | `name` (POST) | Read / change the mDNS name (`[A-Za-z0-9_-]`, 1-32 chars) |
+| `/save`, `/load` | POST | | Persist / reload garland and matrix settings |
+| `/erase` | POST | | Erase NVS |
+| `/reboot` | POST | | Restart |
+| `/update` | GET, POST | firmware file | OTA page / upload |
 
-## Web Interface
+There is **no authentication** on the web interface or on OTA: deploy on a trusted network.
 
-- Dashboard: system info, memory, WiFi
-- Garland control: animation/mode selection
-- Sensor visualization
+## Adding an animation
+
+**Matrix** (`matrix8x8_*`):
+
+1. Add `MATRIX_ANIM_MYNAME` to the `Matrix8x8Animation` enum in `matrix8x8_control.h`, **before** `MATRIX_ANIM_AUTO`.
+2. Write `void animateMyName()` in `matrix8x8_animations.cpp` (use `setPixel`, `clearMatrix`, `animationStartTime`..., end with `matrix.show()`) and declare it in `matrix8x8_internal.h`.
+3. Add `{"My Name", animateMyName}` to the `ANIMATIONS` table in `matrix8x8_control.cpp`, **at the same index as the enum value**. A `static_assert` fails the build if the table does not have exactly `MATRIX_ANIM_COUNT` entries; keep the order identical to the enum.
+
+The web UI, Auto mode, button cycling and persistence pick the new animation up from the table and the enum.
+
+**Garland** (`garland_control`): add the enum value before `ANIM_AUTO`, a name in `animationNames`, the function, and its entry in `ANIMATION_RUNNERS` (also guarded by a `static_assert`).
+
+## Build environments
+
+| Environment | Board | Notes |
+|---|---|---|
+| `esp32s3_supermini` (default) | `esp32s3-garland-4mb` (custom, `boards/`) | `TARGET_ESP32S3_MINI`, PSRAM enabled |
+| `esp32s3_mini` | same | alias (`extends`) |
+| `esp32wroom` | `esp32dev` | `TARGET_ESP32_WROOM`, `default.csv` partitions |
+| `esp32devkitc` | `esp32dev` | `TARGET_ESP32_CLASSIC` |
+
+`PROJECT_VERSION` and `ENABLE_DEBUG_LOG` are set once in `[env]`.
 
 ## Versioning
 
-- This document: v1.13.0 (2026-01-06)
-- See CHANGELOG.md for details
+See [CHANGELOG.md](../CHANGELOG.md).

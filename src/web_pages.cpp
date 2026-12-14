@@ -241,7 +241,7 @@ String generateDashboardPage(uint32_t chipId, uint32_t flashSize, uint32_t flash
     html += "    document.getElementById('reboot-message').style.display = 'block';";
     html += "    setTimeout(() => { rebootConfirmed = false; document.getElementById('reboot-btn').textContent = '🔴 Redémarrer'; document.getElementById('reboot-message').style.display = 'none'; }, 5000);";
     html += "  } else {";
-    html += "    fetch('/reboot'); document.getElementById('reboot-message').textContent = '✅ Redémarrage...'; document.getElementById('reboot-message').style.background = '#d4edda'; document.getElementById('reboot-message').style.color = '#155724';";
+    html += "    fetch('/reboot', { method: 'POST' }); document.getElementById('reboot-message').textContent = '✅ Redémarrage...'; document.getElementById('reboot-message').style.background = '#d4edda'; document.getElementById('reboot-message').style.color = '#155724';";
     html += "  }";
     html += "}";
 

@@ -1,8 +1,6 @@
 /**
  * @file matrix8x8_control.h
  * @brief Control for 8x8 NeoPixel WS2812B-64 matrix with festive animations
- * @version 5.1.1
- * @date 2026-01-07
  *
  * Module for managing animations on an 8x8 NeoPixel matrix.
  * Features 30 festive holiday-themed animations for Christmas, New Year, and Easter.
@@ -15,14 +13,12 @@
 #include <Adafruit_NeoPixel.h>
 #include "board_config.h"
 #include "config.h"
-#include <nvs_flash.h>
-#include <nvs.h>
 
 // =============================================================================
 // CONSTANTS
 // =============================================================================
 
-#define NVS_NAMESPACE_MATRIX "matrix8x8"  ///< NVS namespace for matrix persistence
+inline constexpr const char* NVS_NAMESPACE_MATRIX = "matrix8x8";  ///< NVS namespace for matrix persistence
 
 /**
  * @enum Matrix8x8Animation

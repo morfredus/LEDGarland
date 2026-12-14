@@ -1,4 +1,5 @@
 
+#include <climits>
 #include <WebServer.h>
 #include <Update.h>
 #include <ESPmDNS.h>
@@ -9,11 +10,18 @@
 #include "config.h"
 
 #include "display_oled.h"
+#include "display_presenter.h"
+#include "device_settings.h"
 #include "web_interface.h"
+#include <ArduinoJson.h>
+#include <nvs_flash.h>
 
-extern WebServer server;
+static WebServer server(80);
 
-void handleRoot() {
+// Les actions qui modifient l'état ou détruisent des données n'acceptent que POST
+#define REQUIRE_POST() do { if (server.method() != HTTP_POST) { server.send(405, "text/plain", "Use POST"); return; } } while (0)
+
+static void handleRoot() {
     uint32_t chipId = 0;
     for(int i=0; i<17; i=i+8) {
         chipId |= ((ESP.getEfuseMac() >> (40 - i)) & 0xff) << i;
@@ -35,7 +43,8 @@ void handleRoot() {
     LOG_PRINTLN("Web page served");
 }
 
-void handleReboot() {
+static void handleReboot() {
+    REQUIRE_POST();
     server.send(200, "text/plain", "Rebooting in progress...");
     LOG_PRINTLN("Reboot requested via web");
     delay(1000);
@@ -43,190 +52,105 @@ void handleReboot() {
 
 }
 
-void handleSetAnimation() {
-    if (server.hasArg("id")) {
-        int animId = server.arg("id").toInt();
-        if (animId >= 0 && animId < ANIM_COUNT) {
-            setGarlandAnimation((GarlandAnimation)animId);
-            String mDnsStr = String(getDeviceName()) + ".local";
-            displayScreenByMode(WiFi.SSID().c_str(), WiFi.localIP(), getGarlandModeName(), getGarlandAnimationName(), getMatrix8x8AnimationName(), mDnsStr.c_str());
-            server.send(200, "text/plain", "Animation changed");
-        } else {
-            server.send(400, "text/plain", "Invalid animation ID");
-        }
-    } else {
+/**
+ * Lit l'argument entier `arg` de la requête, vérifie qu'il est dans [min, max], l'applique, puis répond.
+ * Évite de répéter la validation dans chaque route de réglage.
+ */
+static void applyIntArg(const char* arg, long min, long max, void (*apply)(long), const char* okMessage) {
+    if (!server.hasArg(arg)) {
         server.send(400, "text/plain", "Missing parameter");
+        return;
     }
+    const long value = server.arg(arg).toInt();
+    if (value < min || value > max) {
+        server.send(400, "text/plain", "Value out of range");
+        return;
+    }
+    apply(value);
+    server.send(200, "text/plain", okMessage);
 }
 
-void handleSetMode() {
-    if (server.hasArg("id")) {
-        int modeId = server.arg("id").toInt();
-        if (modeId >= 0 && modeId < MODE_COUNT) {
-            setGarlandMode((GarlandMode)modeId);
-            String mDnsStr = String(getDeviceName()) + ".local";
-            displayScreenByMode(WiFi.SSID().c_str(), WiFi.localIP(), getGarlandModeName(), getGarlandAnimationName(), getMatrix8x8AnimationName(), mDnsStr.c_str());
-            server.send(200, "text/plain", "Mode changed");
-        } else {
-            server.send(400, "text/plain", "Invalid mode ID");
-        }
-    } else {
-        server.send(400, "text/plain", "Missing parameter");
-    }
-}
-
-void handleStatus() {
-    String json = "{";
-    json += "\"animation\":\"" + String(getGarlandAnimationName()) + "\",";
-    json += "\"animation_id\":" + String((int)getGarlandAnimation()) + ",";
-    json += "\"mode\":\"" + String(getGarlandModeName()) + "\",";
-    json += "\"mode_id\":" + String((int)getGarlandMode()) + ",";
-    json += "\"motion_detected\":" + String(isMotionDetected() ? "true" : "false") + ",";
-    json += "\"auto_interval_ms\":" + String(getAutoAnimationIntervalMs()) + ",";
-    json += "\"motion_duration_ms\":" + String(getMotionTriggerDurationMs()) + ",";
-    json += "\"matrix_animation\":\"" + String(getMatrix8x8AnimationName()) + "\",";
-    json += "\"matrix_animation_id\":" + String((int)getMatrix8x8Animation()) + ",";
-    json += "\"matrix_brightness\":" + String(getMatrix8x8Brightness()) + ",";
-    json += "\"matrix_interval_ms\":" + String(getMatrix8x8AnimationIntervalMs()) + ",";
-    json += "\"display_mode\":\"" + String(getDisplayModeName()) + "\",";
-    json += "\"display_mode_id\":" + String((int)getDisplayMode()) + ",";
-    json += "\"device_name\":\"" + String(getDeviceName()) + "\",";
-    json += "\"ip\":\"" + WiFi.localIP().toString() + "\"";
-    json += "}";
+static void handleStatus() {
+    JsonDocument doc;
+    doc["animation"] = getGarlandAnimationName();
+    doc["animation_id"] = (int)getGarlandAnimation();
+    doc["mode"] = getGarlandModeName();
+    doc["mode_id"] = (int)getGarlandMode();
+    doc["motion_detected"] = isMotionDetected();
+    doc["auto_interval_ms"] = getAutoAnimationIntervalMs();
+    doc["motion_duration_ms"] = getMotionTriggerDurationMs();
+    doc["matrix_animation"] = getMatrix8x8AnimationName();
+    doc["matrix_animation_id"] = (int)getMatrix8x8Animation();
+    doc["matrix_brightness"] = getMatrix8x8Brightness();
+    doc["matrix_interval_ms"] = getMatrix8x8AnimationIntervalMs();
+    doc["display_mode"] = getDisplayModeName();
+    doc["display_mode_id"] = (int)getDisplayMode();
+    doc["device_name"] = getDeviceName();
+    doc["ip"] = WiFi.localIP().toString();
+    String json;
+    serializeJson(doc, json);
     server.send(200, "application/json", json);
 }
 
-void handleSetAutoInterval() {
-    if (server.hasArg("ms")) {
-        unsigned long val = server.arg("ms").toInt();
-        setAutoAnimationIntervalMs(val);
-        server.send(200, "text/plain", "Auto interval updated");
-    } else {
-        server.send(400, "text/plain", "Missing parameter");
-    }
-}
-
-void handleSetMotionDuration() {
-    if (server.hasArg("ms")) {
-        unsigned long val = server.arg("ms").toInt();
-        setMotionTriggerDurationMs(val);
-        server.send(200, "text/plain", "Motion duration updated");
-    } else {
-        server.send(400, "text/plain", "Missing parameter");
-    }
-}
-
-void handleSetMatrixInterval() {
-    if (server.hasArg("ms")) {
-        unsigned long val = server.arg("ms").toInt();
-        setMatrix8x8AnimationIntervalMs(val);
-        server.send(200, "text/plain", "Matrix animation interval updated");
-    } else {
-        server.send(400, "text/plain", "Missing parameter");
-    }
-}
-
-void handleSaveSettings() {
+static void handleSaveSettings() {
+    REQUIRE_POST();
     saveGarlandSettings();
     saveMatrix8x8Settings();
     server.send(200, "text/plain", "Settings saved (garland + matrix)");
 }
 
-void handleLoadSettings() {
+static void handleLoadSettings() {
+    REQUIRE_POST();
     loadGarlandSettings();
     loadMatrix8x8Settings();
     server.send(200, "text/plain", "Settings reloaded (garland + matrix)");
 }
 
-void handleEraseSettings() {
+static void handleEraseSettings() {
+    REQUIRE_POST();
     nvs_flash_erase();
     nvs_flash_init();
     server.send(200, "text/plain", "Settings erased");
 }
 
-void handleSetMatrix8x8Animation() {
-    LOG_PRINTLN("[WEB] handleSetMatrix8x8Animation() called");
-    if (server.hasArg("id")) {
-        int animId = server.arg("id").toInt();
-        LOG_PRINTF("[WEB] Animation ID requested: %d\n", animId);
-        if (animId >= 0 && animId < MATRIX_ANIM_COUNT) {
-            setMatrix8x8Animation((Matrix8x8Animation)animId);
-            // OLED display update
-            String mDnsStr = String(getDeviceName()) + ".local";
-            displayScreenByMode(WiFi.SSID().c_str(), WiFi.localIP(), getGarlandModeName(), getGarlandAnimationName(), getMatrix8x8AnimationName(), mDnsStr.c_str());
-            server.send(200, "text/plain", "Matrix animation changed");
-            LOG_PRINTLN("[WEB] Response sent: 200 OK");
-        } else {
-            LOG_PRINTF("[WEB] ERROR: Invalid animation ID: %d (max: %d)\n", animId, MATRIX_ANIM_COUNT - 1);
-            server.send(400, "text/plain", "Invalid animation ID");
-        }
-    } else {
-        LOG_PRINTLN("[WEB] ERROR: Missing 'id' parameter");
-        server.send(400, "text/plain", "Missing parameter");
-    }
-}
-
-void handleSetMatrix8x8Brightness() {
-    LOG_PRINTLN("[WEB] handleSetMatrix8x8Brightness() called");
-    if (server.hasArg("value")) {
-        int brightness = server.arg("value").toInt();
-        LOG_PRINTF("[WEB] Brightness value requested: %d\n", brightness);
-        if (brightness >= 0 && brightness <= 255) {
-            setMatrix8x8Brightness((uint8_t)brightness);
-            server.send(200, "text/plain", "Matrix brightness changed");
-            LOG_PRINTLN("[WEB] Response sent: 200 OK");
-        } else {
-            LOG_PRINTF("[WEB] ERROR: Brightness out of range: %d\n", brightness);
-            server.send(400, "text/plain", "Brightness out of range (0-255)");
-        }
-    } else {
-        LOG_PRINTLN("[WEB] ERROR: Missing 'value' parameter");
-        server.send(400, "text/plain", "Missing parameter");
-    }
-}
-
-void handleOTAPage() {
+static void handleOTAPage() {
     String html = generateOTAPage();
     server.send(200, "text/html", html);
 }
 
-void handleOTAUpload() {
+static void handleOTAUpload() {
+    static bool otaStarted = false;
     HTTPUpload& upload = server.upload();
     if (upload.status == UPLOAD_FILE_START) {
         LOG_PRINTF("[OTA] Update Start: %s\n", upload.filename.c_str());
-        // OLED display: update start message (optional)
-        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
-            LOG_PRINTLN("[OTA] Error: Not enough space");
+        otaStarted = Update.begin(UPDATE_SIZE_UNKNOWN);
+        if (!otaStarted) {
+            LOG_PRINTLN("[OTA] Error: begin failed");
             Update.printError(Serial);
         }
-    }
-    else if (upload.status == UPLOAD_FILE_WRITE) {
+    } else if (!otaStarted) {
+        return; // begin() a échoué : ignorer le reste de l'upload (handleOTAUploadComplete renverra l'erreur)
+    } else if (upload.status == UPLOAD_FILE_WRITE) {
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
             LOG_PRINTLN("[OTA] Error: Write failed");
             Update.printError(Serial);
-        } else {
-            size_t progress = Update.progress();
-            size_t total = Update.size();
-            if (total > 0) {
-                int percent = (progress * 100) / total;
-                LOG_PRINTF("[OTA] Progress: %d%%\n", percent);
-                // OLED display: OTA progress bar (optional)
-            }
         }
-    }
-    else if (upload.status == UPLOAD_FILE_END) {
+    } else if (upload.status == UPLOAD_FILE_END) {
         if (Update.end(true)) {
             LOG_PRINTF("[OTA] Update Success: %u bytes\n", upload.totalSize);
-            // OLED display: OTA success (optional)
         } else {
             LOG_PRINTLN("[OTA] Update Failed");
             Update.printError(Serial);
-            // OLED display: OTA failure (optional)
         }
+        otaStarted = false;
+    } else if (upload.status == UPLOAD_FILE_ABORTED) {
+        Update.abort();
+        otaStarted = false;
+        LOG_PRINTLN("[OTA] Upload aborted");
     }
 }
 
-void handleOTAUploadComplete() {
+static void handleOTAUploadComplete() {
     if (Update.hasError()) {
         String error = "Update Failed: ";
         error += Update.errorString();
@@ -240,18 +164,19 @@ void handleOTAUploadComplete() {
     }
 }
 
-void handleNotFound() {
+static void handleNotFound() {
     server.send(404, "text/plain", "Page not found");
 }
 
-void handleGetDeviceName() {
-    String json = "{";
-    json += "\"device_name\":\"" + String(getDeviceName()) + "\"";
-    json += "}";
+static void handleGetDeviceName() {
+    JsonDocument doc;
+    doc["device_name"] = getDeviceName();
+    String json;
+    serializeJson(doc, json);
     server.send(200, "application/json", json);
 }
 
-void handleSetDeviceName() {
+static void handleSetDeviceName() {
     if (!server.hasArg("name")) {
         server.send(400, "text/plain", "Missing 'name' parameter");
         return;
@@ -278,48 +203,51 @@ void handleSetDeviceName() {
 void setupWebServer() {
     server.on("/", handleRoot);
     server.on("/reboot", handleReboot);
-    server.on("/animation", handleSetAnimation);
-    server.on("/mode", handleSetMode);
-    server.on("/display_mode", handleSetDisplayMode);
-    server.on("/auto_interval", handleSetAutoInterval);
-    server.on("/motion_duration", handleSetMotionDuration);
     server.on("/save", handleSaveSettings);
     server.on("/load", handleLoadSettings);
     server.on("/erase", handleEraseSettings);
     server.on("/status", handleStatus);
+    // Réglages simples : une valeur entière validée puis appliquée
+    server.on("/animation", []() {
+        applyIntArg("id", 0, ANIM_COUNT - 1, [](long v) { setGarlandAnimation(static_cast<GarlandAnimation>(v)); refreshDisplay(); }, "Animation changed");
+    });
+    server.on("/mode", []() {
+        applyIntArg("id", 0, MODE_COUNT - 1, [](long v) { setGarlandMode(static_cast<GarlandMode>(v)); refreshDisplay(); }, "Mode changed");
+    });
+    server.on("/display_mode", []() {
+        applyIntArg("id", 0, DISPLAY_MODE_COUNT - 1, [](long v) { setDisplayMode(static_cast<DisplayMode>(v)); refreshDisplay(); }, "Display mode updated");
+    });
+    // Les setters bornent eux-mêmes les durées : on accepte tout entier positif
+    server.on("/auto_interval", []() {
+        applyIntArg("ms", 0, LONG_MAX, [](long v) { setAutoAnimationIntervalMs(v); }, "Auto interval updated");
+    });
+    server.on("/motion_duration", []() {
+        applyIntArg("ms", 0, LONG_MAX, [](long v) { setMotionTriggerDurationMs(v); }, "Motion duration updated");
+    });
+    server.on("/matrix_animation", []() {
+        applyIntArg("id", 0, MATRIX_ANIM_COUNT - 1, [](long v) { setMatrix8x8Animation(static_cast<Matrix8x8Animation>(v)); refreshDisplay(); }, "Matrix animation changed");
+    });
+    server.on("/matrix_brightness", []() {
+        applyIntArg("value", 0, 255, [](long v) { setMatrix8x8Brightness(static_cast<uint8_t>(v)); }, "Matrix brightness changed");
+    });
+    server.on("/matrix_interval", []() {
+        applyIntArg("ms", 0, LONG_MAX, [](long v) { setMatrix8x8AnimationIntervalMs(v); }, "Matrix animation interval updated");
+    });
     
     // Routes pour le nom d'appareil
     server.on("/device_name", HTTP_GET, handleGetDeviceName);
     server.on("/device_name", HTTP_POST, handleSetDeviceName);
 
-    // Routes pour la matrice 8x8
-    server.on("/matrix_animation", handleSetMatrix8x8Animation);
-    server.on("/matrix_brightness", handleSetMatrix8x8Brightness);
-    server.on("/matrix_interval", handleSetMatrixInterval);
-
     // Routes OTA
     server.on("/update", HTTP_GET, handleOTAPage);
     server.on("/update", HTTP_POST, handleOTAUploadComplete, handleOTAUpload);
 
-    server.onNotFound([]() { server.send(404, "text/plain", "Page not found"); });
+    server.onNotFound(handleNotFound);
     server.begin();
     LOG_PRINTLN("Web server started at http://" + WiFi.localIP().toString());
     LOG_PRINTF("Accessible via mDNS: http://%s.local\n", getDeviceName());
 }
 
-void handleSetDisplayMode() {
-    if (!server.hasArg("id")) {
-        server.send(400, "text/plain", "Missing 'id' parameter");
-        return;
-    }
-    int mode = server.arg("id").toInt();
-    if (mode < 0 || mode >= DISPLAY_MODE_COUNT) {
-        server.send(400, "text/plain", "Invalid mode value");
-        return;
-    }
-    setDisplayMode((DisplayMode)mode);
-    saveDisplayModeToNVS();
-    String mDnsStr = String(getDeviceName()) + ".local";
-    displayScreenByMode(WiFi.SSID().c_str(), WiFi.localIP(), getGarlandModeName(), getGarlandAnimationName(), getMatrix8x8AnimationName(), mDnsStr.c_str());
-    server.send(200, "text/plain", "Display mode updated");
+void handleWebClient() {
+    server.handleClient();
 }

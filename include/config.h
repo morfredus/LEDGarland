@@ -1,12 +1,13 @@
 /**
  * @file config.h
  * @brief Configuration globale du projet
- * @version 5.5.1
  * @date 2026-01-23
  */
 
 #ifndef CONFIG_H
 #define CONFIG_H
+
+#include <Arduino.h>  // Serial, utilisé par les macros LOG_*
 
 // --- Configuration Globale ---
 #define SERIAL_BAUD_RATE 115200
@@ -23,8 +24,7 @@
 #define MIN_ANIMATION_INTERVAL 5000          // Minimum : 5 secondes
 #define MAX_ANIMATION_INTERVAL 300000        // Maximum : 5 minutes
 
-// Debug : Décommenter pour voir les logs détaillées
-#define ENABLE_DEBUG_LOG
+// Debug : activé par le flag -D ENABLE_DEBUG_LOG (platformio.ini)
 
 #ifdef ENABLE_DEBUG_LOG
     #define LOG_PRINT(...) Serial.print(__VA_ARGS__)

@@ -1,11 +1,11 @@
 /**
  * @file garland_control.cpp
  * @brief Implémentation du contrôle des animations de guirlande
- * @version 5.6.4
  * @date 2026-02-02
  */
 
 #include "garland_control.h"
+#include "nvs_store.h"
 #include <nvs_flash.h>
 #include <nvs.h>
 
@@ -35,144 +35,6 @@ static float animationPhase = 0.0;
 
 // Type de capteur de mouvement détecté
 static MotionSensorType motionSensorType = MOTION_SENSOR_UNKNOWN;
-
-// Mode d'affichage de l'écran LCD
-static DisplayMode currentDisplayMode = DEFAULT_DISPLAY_MODE;
-
-// Nom d'appareil pour mDNS
-static char deviceName[MAX_DEVICE_NAME_LEN + 1] = DEFAULT_DEVICE_NAME;
-
-// =============================================================================
-// FONCTIONS DE GESTION DU NOM D'APPAREIL
-// =============================================================================
-
-const char* getDeviceName() {
-    return deviceName;
-}
-
-bool isValidDeviceName(const char* name) {
-    if (!name) return false;
-    
-    size_t len = strlen(name);
-    if (len == 0 || len > MAX_DEVICE_NAME_LEN) return false;
-    
-    // Vérifier que le nom contient uniquement des caractères alphanumériques, tirets et underscores
-    for (size_t i = 0; i < len; i++) {
-        char c = name[i];
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || 
-              (c >= '0' && c <= '9') || c == '-' || c == '_')) {
-            return false;
-        }
-    }
-    
-    // Le nom ne doit pas commencer ou finir par un tiret
-    if (name[0] == '-' || name[len - 1] == '-') return false;
-    
-    return true;
-}
-
-bool setDeviceName(const char* name) {
-    if (!isValidDeviceName(name)) {
-        LOG_PRINTLN("✗ Nom d'appareil invalide");
-        return false;
-    }
-    
-    strncpy(deviceName, name, MAX_DEVICE_NAME_LEN);
-    deviceName[MAX_DEVICE_NAME_LEN] = '\0';
-    
-    saveDeviceNameToNVS();
-    LOG_PRINTF("✓ Nom d'appareil défini: %s\n", deviceName);
-    
-    return true;
-}
-
-void loadDeviceNameFromNVS() {
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &handle);
-    if (err == ESP_OK) {
-        size_t len = MAX_DEVICE_NAME_LEN + 1;
-        err = nvs_get_str(handle, "device_name", deviceName, &len);
-        if (err == ESP_OK) {
-            LOG_PRINTF("✓ Nom d'appareil restauré: %s\n", deviceName);
-        } else {
-            // Si aucun nom sauvegardé, utiliser le nom par défaut
-            strncpy(deviceName, DEFAULT_DEVICE_NAME, MAX_DEVICE_NAME_LEN);
-            deviceName[MAX_DEVICE_NAME_LEN] = '\0';
-        }
-        nvs_close(handle);
-    } else {
-        // Si erreur NVS, utiliser le nom par défaut
-        strncpy(deviceName, DEFAULT_DEVICE_NAME, MAX_DEVICE_NAME_LEN);
-        deviceName[MAX_DEVICE_NAME_LEN] = '\0';
-    }
-}
-
-void saveDeviceNameToNVS() {
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle);
-    if (err == ESP_OK) {
-        nvs_set_str(handle, "device_name", deviceName);
-        nvs_commit(handle);
-        nvs_close(handle);
-        LOG_PRINTLN("✓ Nom d'appareil sauvegardé en NVS");
-    } else {
-        LOG_PRINTLN("✗ Erreur lors de la sauvegarde du nom d'appareil");
-    }
-}
-
-// =============================================================================
-// FONCTIONS DE MODE D'AFFICHAGE
-// =============================================================================
-
-DisplayMode getDisplayMode() {
-    return currentDisplayMode;
-}
-
-void setDisplayMode(DisplayMode mode) {
-    currentDisplayMode = mode;
-    saveDisplayModeToNVS();
-}
-
-const char* getDisplayModeName() {
-    switch (currentDisplayMode) {
-        case DISPLAY_MODE_ANIMATED: return "Animé";
-        case DISPLAY_MODE_STATIC:   return "Statique";
-        case DISPLAY_MODE_OFF:      return "Éteint";
-        default: return "Inconnu";
-    }
-}
-
-const char* getDisplayModeNameById(int id) {
-    switch ((DisplayMode)id) {
-        case DISPLAY_MODE_ANIMATED: return "Animé";
-        case DISPLAY_MODE_STATIC:   return "Statique";
-        case DISPLAY_MODE_OFF:      return "Éteint";
-        default: return "Inconnu";
-    }
-}
-
-void loadDisplayModeFromNVS() {
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &handle);
-    if (err == ESP_OK) {
-        int32_t mode = 0;
-        err = nvs_get_i32(handle, "display_mode", &mode);
-        if (err == ESP_OK && mode >= 0 && mode < DISPLAY_MODE_COUNT) {
-            currentDisplayMode = (DisplayMode)mode;
-        }
-        nvs_close(handle);
-    }
-}
-
-void saveDisplayModeToNVS() {
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle);
-    if (err == ESP_OK) {
-        nvs_set_i32(handle, "display_mode", (int32_t)currentDisplayMode);
-        nvs_commit(handle);
-        nvs_close(handle);
-    }
-}
 
 MotionSensorType getMotionSensorType() {
     return motionSensorType;
@@ -206,92 +68,52 @@ static const char* modeNames[] = {
 // FONCTIONS DE PERSISTANCE NVS
 // =============================================================================
 
-/**
- * @brief Charge les paramètres sauvegardés depuis NVS
- */
+/** @brief Charge mode, animation et durées depuis NVS (valeurs par défaut si absentes) */
 void loadGarlandSettings() {
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &handle);
-    
-    if (err != ESP_OK) {
+    NvsStore nvs(NVS_NAMESPACE, NvsStore::ReadOnly);
+    if (!nvs) {
         LOG_PRINTLN("⚠ NVS non initialisé ou espace vide");
-        // Charger le nom d'appareil par défaut même si NVS échoue
-        loadDeviceNameFromNVS();
         return;
     }
-    
-    // Charger le mode
+
     uint8_t mode = 0;
-    if (nvs_get_u8(handle, "mode", &mode) == ESP_OK && mode < MODE_COUNT) {
-        currentMode = (GarlandMode)mode;
-        savedMode = currentMode;  // Synchroniser l'état de démarrage
+    if (nvs.get("mode", mode) && mode < MODE_COUNT) {
+        currentMode = savedMode = static_cast<GarlandMode>(mode);
         LOG_PRINTF("[RESTORE] - Mode - %s\n", modeNames[currentMode]);
     }
 
-    // Charger l'animation
-    uint8_t anim = (uint8_t)ANIM_FADE_ALTERNATE;
-    if (nvs_get_u8(handle, "animation", &anim) == ESP_OK) {
-        savedAnimation = (GarlandAnimation)anim;
-        currentAnimation = savedAnimation;
-        activeAnimation = currentAnimation;
+    uint8_t anim = 0;
+    if (nvs.get("animation", anim) && anim < ANIM_COUNT) {
+        currentAnimation = savedAnimation = activeAnimation = static_cast<GarlandAnimation>(anim);
         LOG_PRINTF("[RESTORE] - Garland - %s\n", animationNames[currentAnimation]);
     }
-    
-    // Charger l'intervalle AUTO
-    uint32_t autoInterval = 30000;
-    if (nvs_get_u32(handle, "autoInterval", &autoInterval) == ESP_OK) {
-        autoAnimationIntervalMs = autoInterval;
+
+    uint32_t value = 0;
+    if (nvs.get("autoInterval", value)) {
+        autoAnimationIntervalMs = value;
         LOG_PRINTF("Intervalle AUTO restauré: %lu ms\n", autoAnimationIntervalMs);
     }
-    
-    // Charger la durée de détection mouvement
-    uint32_t motionDuration = MOTION_TRIGGER_DURATION;
-    if (nvs_get_u32(handle, "motionDuration", &motionDuration) == ESP_OK) {
-        motionTriggerDurationMs = motionDuration;
+    if (nvs.get("motionDuration", value)) {
+        motionTriggerDurationMs = value;
         LOG_PRINTF("Durée mouvement restaurée: %lu ms\n", motionTriggerDurationMs);
     }
-    
-    nvs_close(handle);
-    
-    // Charger le nom d'appareil
-    loadDeviceNameFromNVS();
-
-    // Charger le mode d'affichage LCD
-    loadDisplayModeFromNVS();
 }
 
-/**
- * @brief Sauvegarde les paramètres actuels en NVS
- */
+/** @brief Sauvegarde mode, animation et durées en NVS */
 void saveGarlandSettings() {
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle);
-    
-    if (err != ESP_OK) {
+    NvsStore nvs(NVS_NAMESPACE, NvsStore::ReadWrite);
+    if (!nvs) {
         LOG_PRINTLN("✗ Erreur: impossible d'ouvrir NVS");
         return;
     }
-    
-    // Sauvegarder le mode
-    nvs_set_u8(handle, "mode", (uint8_t)currentMode);
-    
-    // Sauvegarder l'animation
-    nvs_set_u8(handle, "animation", (uint8_t)currentAnimation);
-    
-    // Sauvegarder les durées
-    nvs_set_u32(handle, "autoInterval", autoAnimationIntervalMs);
-    nvs_set_u32(handle, "motionDuration", motionTriggerDurationMs);
-    
-    err = nvs_commit(handle);
-    nvs_close(handle);
-    
-    if (err == ESP_OK) {
-        LOG_PRINTLN("✓ Paramètres sauvegardés en NVS");
-    } else {
-        LOG_PRINTLN("✗ Erreur lors de la sauvegarde NVS");
-    }
+    nvs.set("mode", static_cast<uint8_t>(currentMode));
+    nvs.set("animation", static_cast<uint8_t>(currentAnimation));
+    nvs.set("autoInterval", static_cast<uint32_t>(autoAnimationIntervalMs));
+    nvs.set("motionDuration", static_cast<uint32_t>(motionTriggerDurationMs));
+    LOG_PRINTLN(nvs.commit() ? "✓ Paramètres sauvegardés en NVS" : "✗ Erreur lors de la sauvegarde NVS");
 }
 
+// =============================================================================
 // FONCTIONS DE CONTRÔLE TB6612FNG
 // =============================================================================
 
@@ -540,6 +362,24 @@ static void animateMeteor() {
 // FONCTIONS PUBLIQUES
 // =============================================================================
 
+/** Fonction de rendu de chaque animation, indexée par GarlandAnimation (nul pour AUTO). */
+using AnimationFn = void (*)();
+static constexpr AnimationFn ANIMATION_RUNNERS[] = {
+    garlandOff,           // ANIM_OFF
+    animateFadeAlternate, // ANIM_FADE_ALTERNATE
+    animateBlinkAlternate,// ANIM_BLINK_ALTERNATE
+    animatePulse,         // ANIM_PULSE
+    animateBreathing,     // ANIM_BREATHING
+    animateStrobe,        // ANIM_STROBE
+    animateHeartbeat,     // ANIM_HEARTBEAT
+    animateWave,          // ANIM_WAVE
+    animateSparkle,       // ANIM_SPARKLE
+    animateMeteor,        // ANIM_METEOR
+    nullptr               // ANIM_AUTO
+};
+static_assert(sizeof(ANIMATION_RUNNERS) / sizeof(ANIMATION_RUNNERS[0]) == ANIM_COUNT,
+              "ANIMATION_RUNNERS doit avoir une entrée par GarlandAnimation");
+
 void setupGarland() {
     LOG_PRINTLN("--- Initialisation guirlande ---");
     
@@ -692,41 +532,8 @@ void updateGarland() {
     }
     
     // Exécution de l'animation (utiliser activeAnimation)
-    switch (activeAnimation) {
-        case ANIM_OFF:
-            garlandOff();
-            break;
-        case ANIM_FADE_ALTERNATE:
-            animateFadeAlternate();
-            break;
-        case ANIM_BLINK_ALTERNATE:
-            animateBlinkAlternate();
-            break;
-        case ANIM_PULSE:
-            animatePulse();
-            break;
-        case ANIM_BREATHING:
-            animateBreathing();
-            break;
-        case ANIM_STROBE:
-            animateStrobe();
-            break;
-        case ANIM_HEARTBEAT:
-            animateHeartbeat();
-            break;
-        case ANIM_WAVE:
-            animateWave();
-            break;
-        case ANIM_SPARKLE:
-            animateSparkle();
-            break;
-        case ANIM_METEOR:
-            animateMeteor();
-            break;
-        default:
-            break;
-    }
-    
+    if (AnimationFn run = ANIMATION_RUNNERS[activeAnimation]) run();
+
     // Libérer le CPU pour les tâches WiFi et éviter watchdog timer reset
     yield();
 }

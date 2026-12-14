@@ -1,7 +1,6 @@
 /**
  * @file display_oled.cpp
  * @brief Implémentation de l'affichage OLED (U8g2 SSD1306 72x40) pour ESP32-C3 HW-675
- * @version 5.5.1
  * @date 2026-01-23
  * 
  * GESTION DES MODES D'AFFICHAGE:
@@ -15,7 +14,7 @@
 #include <Wire.h>
 #include "config.h"
 #include "board_config.h"
-#include "garland_control.h"
+#include "device_settings.h"
 #include "display_oled.h"
 
 // Gestion multi-taille OLED (128x64 ou 128x32)
@@ -202,7 +201,7 @@ void displayBootScreen(const char* projectName, const char* projectVersion, int 
 #endif
 }
 
-void displayMainScreen(const char* projectName, const char* projectVersion, const char* ssid, IPAddress ip, const char* modeName, const char* animationName, const char* matrixAnimationName, const char* mDnsName) {
+static void displayMainScreen(const char* projectName, const char* projectVersion, const char* ssid, IPAddress ip, const char* modeName, const char* animationName, const char* matrixAnimationName, const char* mDnsName) {
     (void)ssid; (void)mDnsName;
     u8g2.clearBuffer();
 #if OLED_HEIGHT == 32

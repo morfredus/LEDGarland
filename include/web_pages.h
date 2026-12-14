@@ -4,7 +4,6 @@
 /**
  * @file web_pages.h
  * @brief Génération des pages HTML pour l'interface web
- * @version 1.12.1
  *
  * Module dédié à la génération du contenu HTML de l'interface web.
  * Contient les fonctions pour construire les différentes cartes et sections.
@@ -12,6 +11,7 @@
 
 #include "web_styles.h"
 #include "garland_control.h"
+#include "device_settings.h"
 #include "matrix8x8_control.h"
 
 /**

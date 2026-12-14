@@ -1,93 +1,106 @@
-### Persistance de la configuration (NVS)
+# Architecture (v5.7.0)
 
-La configuration (mode, animation, intervalles) est stockée dans la NVS de l’ESP32 via les fonctions `loadGarlandSettings()` et `saveGarlandSettings()` (voir `garland_control.cpp`).
+## Principes
 
-- Au démarrage, `loadGarlandSettings()` est appelée après l’initialisation matérielle pour restaurer l’état précédent.
-- Toute modification via l’interface ou les boutons déclenche `saveGarlandSettings()`.
-- Si la NVS est vide ou corrompue, les valeurs par défaut sont utilisées puis sauvegardées.
+- **Un module, une responsabilité.** Chaque module a un en-tête (API publique, commentaires Doxygen) et un fichier source ; les modules ne communiquent que par leurs en-têtes.
+- **Aucun code bloquant dans `loop()`.** Tout est cadencé par `millis()`. Les seuls `delay()` sont au démarrage et juste avant un redémarrage.
+- **C++17 standard.** Constantes `constexpr`, espaces de noms anonymes pour le code privé, RAII pour les ressources (`NvsStore`), tables plutôt que `switch` répétés.
+- **Sources de vérité uniques.** Version dans `platformio.ini` ; valeurs par défaut dans `config.h` ; broches dans `board_config.h`.
 
-Ceci garantit la restauration automatique des réglages utilisateur après redémarrage ou coupure d’alimentation.
-# 📚 Architecture - LED-Garland-Anim v5.6.3
+## Modules
 
-## 🎯 Vue d'ensemble
-
-
-LED-Garland-Anim v5.6.x prend en charge plusieurs plateformes matérielles officielles :
-
-- **ESP32 Classic (IdeaSpark/DevKitC)**
-- **ESP32 Wroom (DevKit V1)**
-- **ESP32-S3 Mini (esp32s3_mini)**
-- **ESP32-S3 Super Mini (esp32s3_supermini)**
-
-Toutes les fonctionnalités sont disponibles sur chaque carte, avec adaptation automatique de l'affichage (OLED ou sans écran selon la plateforme).
-
-- **Interface Web** : Contrôle à distance et configuration
-- **Affichage Local** : OLED SSD1306 (I2C) si connecté
-- **Contrôle Physique** : Boutons pour changement d'animation/mode
-- **Modes Intelligents** : Gestion automatique basée sur capteurs
-- **Module TB6612FNG** : Contrôle bi-directionnel de la guirlande
-- **Détection automatique du capteur de mouvement** : PIR (HC-SR501) ou radar Doppler (RCWL-0516) sur broches spécifiques à la carte (voir PIN_MAPPING)
-
-## Structure Modulaire
-
-### 1. Module Contrôle Guirlande (`garland_control.h/cpp`)
-
-**Responsabilité** : Gestion animations et modes de fonctionnement
-
-```cpp
-#include "garland_control.h"
-
-// Fonctions principales :
-void setupGarland();                           // Initialisation
-void updateGarland();                          // Mise à jour (appelée dans loop)
-void setGarlandAnimation(GarlandAnimation);    // Changer animation
-void setGarlandMode(GarlandMode);              // Changer mode
-const char* getGarlandAnimationName();         // Nom animation actuelle
-const char* getGarlandModeName();              // Nom mode actuel
-
-// Convention de nommage GPIO :
-// BUTTON_BOOT, BUTTON_1, BUTTON_2, I2C_SDA, I2C_SCL, TB6612_PWMA, TB6612_AIN1, TB6612_AIN2, TB6612_STBY, MOTION_SENSOR_PIN, LED_BUILTIN
+```
+                         main.cpp  (setup / loop / boutons)
+     ┌──────────────┬───────────┴───────────┬─────────────────┐
+garland_control  matrix8x8_control   network_manager   display_presenter
+                    │   └ matrix8x8_animations    │         │
+                    │                       web_interface   display_oled
+                    └──────────┬───────────────────┘
+               device_settings · nvs_store · config · board_config
 ```
 
-**Animations (11 types)** :
-- `ANIM_OFF` : Guirlande éteinte
-- `ANIM_FADE_ALTERNATE` : Transition douce entre sens A et B
-- `ANIM_BLINK_ALTERNATE` : Alternance rapide entre sens A et B
-- `ANIM_PULSE` : Pulsation simultanée
-- `ANIM_BREATHING` : Respiration lente
-- `ANIM_STROBE` : Flash stroboscopique rapide
-- `ANIM_HEARTBEAT` : Double pulsation (battement de cœur)
-- `ANIM_WAVE` : Onde sinusoïdale
-- `ANIM_SPARKLE` : Scintillement aléatoire
-- `ANIM_METEOR` : Traînée météore
-- `ANIM_AUTO` : Enchaînement des animations
+| Module | Responsabilité | Dépend de |
+|---|---|---|
+| `main.cpp` | Initialise les modules dans l'ordre, lit les boutons, appelle les `update*()` et `networkLoop()`, rafraîchit l'OLED | tous les en-têtes publics |
+| `garland_control` | Animations de guirlande (TB6612FNG, PWM), modes, animation d'intro, capteur de mouvement (détection auto PIR/RCWL), réglages guirlande en NVS | `board_config`, `nvs_store` |
+| `matrix8x8_control` | État de la matrice, mode Auto, luminosité, ordonnancement (une image toutes les 15 ms), réglages matrice en NVS, API publique | `garland_control` (mode), `nvs_store` |
+| `matrix8x8_animations` | Une fonction `animateXxx()` par animation, et les bitmaps 8x8 | `matrix8x8_internal.h` (privé) |
+| `device_settings` | Nom d'appareil (mDNS) et mode d'affichage OLED, avec validation et persistance NVS | `nvs_store` |
+| `network_manager` | Wi-Fi multi-réseaux, reconnexion en tâche de fond toutes les 10 s, mDNS, ArduinoOTA ; démarre le serveur web quand le Wi-Fi est là | `web_interface`, `device_settings`, `secrets.h` |
+| `web_interface` | Routes HTTP, état JSON, envoi OTA web | garland, matrix, `device_settings`, `display_presenter` |
+| `web_pages` / `web_styles.h` | HTML/CSS du tableau de bord et de la page de mise à jour | garland, matrix, `device_settings` |
+| `display_oled` | Pilote U8g2 : écran de démarrage, écran d'état, animation décorative. Ne connaît aucun module métier | `board_config` |
+| `display_presenter` | Lit l'état guirlande/matrice/appareil, le formate, appelle `display_oled` | garland, matrix, `device_settings`, `display_oled` |
+| `nvs_store.h` | Enveloppe RAII de `nvs_open/get/set/commit/close` | NVS ESP-IDF |
 
-## Mapping matériel
+## Séquence de démarrage
 
-Voir [PIN_MAPPING_FR.md](PIN_MAPPING_FR.md) pour le détail. Toutes les plateformes listées ci-dessus sont supportées officiellement.
+1. `Serial`, initialisation NVS (effacée si pleine ou incompatible).
+2. Boutons attachés.
+3. `loadDeviceSettings()` → `setupDisplay()` → écran de démarrage.
+4. `setupGarland()` (lance l'intro de 10 s) → `setupMatrix8x8()` (charge ses réglages) → `loadGarlandSettings()`.
+5. `networkConnect()` : 10 s maximum, progression sur l'écran de démarrage. En cas de succès, mDNS, ArduinoOTA et serveur web démarrent.
+6. `loop()` : boutons → guirlande → matrice → `networkLoop()` → LED heartbeat → rafraîchissement OLED (200 ms).
 
+Sans Wi-Fi au démarrage, la guirlande fonctionne normalement ; `networkLoop()` réessaie toutes les 10 s et démarre les services dès que la connexion aboutit.
 
-## Système d'affichage
+## Persistance (NVS)
 
-- OLED SSD1306 (72x40px)
-- Écran de démarrage moderne : nom projet, version, progression WiFi
-- Interface principale : en-têtes centrés, infos compactes, zone d'animation
-- 11 visualisations animées (une par animation)
-- Mises à jour temps réel à 10 FPS
+| Espace de noms | Clés | Propriétaire |
+|---|---|---|
+| `garland` | `mode`, `animation`, `autoInterval`, `motionDuration` | `garland_control` |
+| `garland` | `device_name`, `display_mode` | `device_settings` (même espace, pour la compatibilité) |
+| `matrix8x8` | `animation`, `brightness`, `anim_interval` | `matrix8x8_control` |
 
-## Capteurs & Boutons
+Les ids d'animation et de mode sont vérifiés au chargement (un id invalide est ignoré, la valeur par défaut est conservée) ; l'intervalle de la matrice est borné. `POST /erase` efface toute la partition NVS.
 
-- Capteur de mouvement (PIR ou RCWL-0516, GPIO 35, auto-détecté)
-- Boutons utilisateur (GPIO 16/17)
-- Driver TB6612FNG (PWM, direction, standby)
+## API web
 
-## Interface Web
+Toutes les routes sont servies sur le port 80. Les routes qui modifient l'état ou détruisent des données n'acceptent que **POST** (un GET renvoie 405). Les routes de réglage valident leur argument entier et répondent 400 s'il manque ou sort de la plage.
 
-- Tableau de bord : infos système, mémoire, WiFi
-- Contrôle guirlande : sélection animation/mode
-- Visualisation capteurs
+| Route | Méthode | Paramètre | Effet |
+|---|---|---|---|
+| `/` | GET | | Tableau de bord |
+| `/status` | GET | | État complet en JSON |
+| `/animation` | GET | `id` 0..`ANIM_COUNT`-1 | Animation de guirlande |
+| `/mode` | GET | `id` 0..`MODE_COUNT`-1 | Mode de fonctionnement |
+| `/auto_interval` | GET | `ms` | Intervalle Auto guirlande (borné par le setter) |
+| `/motion_duration` | GET | `ms` | Durée d'allumage après mouvement |
+| `/matrix_animation` | GET | `id` | Animation de matrice |
+| `/matrix_brightness` | GET | `value` 0..255 | Luminosité de la matrice |
+| `/matrix_interval` | GET | `ms` | Intervalle Auto matrice |
+| `/display_mode` | GET | `id` | Mode OLED (animé / statique / éteint) |
+| `/device_name` | GET, POST | `name` (POST) | Lire / changer le nom mDNS (`[A-Za-z0-9_-]`, 1-32 car.) |
+| `/save`, `/load` | POST | | Sauvegarder / recharger les réglages guirlande et matrice |
+| `/erase` | POST | | Effacer la NVS |
+| `/reboot` | POST | | Redémarrer |
+| `/update` | GET, POST | fichier firmware | Page / envoi OTA |
+
+Il n'y a **aucune authentification** sur l'interface web ni sur l'OTA : à déployer sur un réseau de confiance.
+
+## Ajouter une animation
+
+**Matrice** (`matrix8x8_*`) :
+
+1. Ajouter `MATRIX_ANIM_MONNOM` à l'enum `Matrix8x8Animation` de `matrix8x8_control.h`, **avant** `MATRIX_ANIM_AUTO`.
+2. Écrire `void animateMonNom()` dans `matrix8x8_animations.cpp` (avec `setPixel`, `clearMatrix`, `animationStartTime`..., terminer par `matrix.show()`) et la déclarer dans `matrix8x8_internal.h`.
+3. Ajouter `{"Mon Nom", animateMonNom}` à la table `ANIMATIONS` de `matrix8x8_control.cpp`, **au même rang que la valeur d'enum**. Un `static_assert` fait échouer la compilation si la table n'a pas exactement `MATRIX_ANIM_COUNT` entrées ; gardez exactement l'ordre de l'enum.
+
+L'interface web, le mode Auto, le cycle par bouton et la persistance reprennent la nouvelle animation depuis la table et l'enum.
+
+**Guirlande** (`garland_control`) : ajouter la valeur d'enum avant `ANIM_AUTO`, un nom dans `animationNames`, la fonction, et son entrée dans `ANIMATION_RUNNERS` (également protégée par un `static_assert`).
+
+## Environnements de compilation
+
+| Environnement | Carte | Notes |
+|---|---|---|
+| `esp32s3_supermini` (défaut) | `esp32s3-garland-4mb` (perso, `boards/`) | `TARGET_ESP32S3_MINI`, PSRAM activée |
+| `esp32s3_mini` | idem | alias (`extends`) |
+| `esp32wroom` | `esp32dev` | `TARGET_ESP32_WROOM`, partitions `default.csv` |
+| `esp32devkitc` | `esp32dev` | `TARGET_ESP32_CLASSIC` |
+
+`PROJECT_VERSION` et `ENABLE_DEBUG_LOG` sont définis une seule fois dans `[env]`.
 
 ## Versionnement
 
-- Ce document : v1.13.0 (2026-01-06)
-- Voir CHANGELOG_FR.md pour le détail
+Voir [CHANGELOG_FR.md](../CHANGELOG_FR.md).

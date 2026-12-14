@@ -1,3 +1,22 @@
+# [5.7.0] - 2026-12-14
+
+### Modifié
+1. **Réorganisation du code** (aucun changement fonctionnel) : `main.cpp` ne fait plus qu'assembler les modules. Nouveaux modules : `network_manager` (Wi-Fi, mDNS, ArduinoOTA), `device_settings` (nom d'appareil, mode d'affichage OLED), `display_presenter` (état affiché sur l'OLED), `nvs_store.h` (enveloppe RAII de la NVS)
+2. La matrice est scindée en `matrix8x8_control` (état, ordonnancement, persistance) et `matrix8x8_animations` (rendu) ; noms et fonctions de rendu des animations sont dans une seule table vérifiée par `static_assert`
+3. Les handlers web partagent un même helper d'entier validé ; les fonctions `handleXxx` ne sont plus exportées ; `/status` et `/device_name` utilisent ArduinoJson
+4. Constantes `#define` remplacées par `constexpr` ; balises `@version` par fichier supprimées (la version est dans `platformio.ini`) ; commentaires Doxygen sur les API publiques
+5. Wi-Fi : reconnexion automatique toutes les 10 s ; mDNS, OTA et serveur web démarrent aussi quand le Wi-Fi se connecte après le démarrage
+6. `ENABLE_DEBUG_LOG` devient un flag de compilation dans `platformio.ini`
+7. `esp32wroom` utilise la carte `esp32dev` ; `esp32s3_mini` est un alias de `esp32s3_supermini` ; `build_dir` / `build_cache_dir` supprimés ; `boards_dir` pointe sur `boards/`
+8. README et ARCHITECTURE réécrits (EN/FR), avec la table de l'API web et un guide « ajouter une animation » ; une GitHub Action compile tous les environnements
+
+### Corrigé
+9. Suppression du code mort ESP32-C3 HW-675 (il référençait un `handleBtn2Click` inexistant)
+10. L'envoi OTA ne continue plus d'écrire après un échec de `Update.begin()` et s'interrompt proprement si l'envoi est coupé
+
+### Sécurité
+11. `/reboot`, `/save`, `/load` et `/erase` exigent désormais `POST` (un simple lien ou une image pouvait les déclencher). Le web et ArduinoOTA restent volontairement sans authentification : utiliser un réseau de confiance
+
 # [5.6.5] - 2026-11-25
 
 ### Ajouté

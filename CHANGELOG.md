@@ -1,3 +1,22 @@
+# [5.7.0] - 2026-12-14
+
+### Changed
+1. **Code reorganisation** (no functional change): `main.cpp` now only assembles modules. New modules: `network_manager` (Wi-Fi, mDNS, ArduinoOTA), `device_settings` (device name, OLED display mode), `display_presenter` (status shown on the OLED), `nvs_store.h` (RAII wrapper over NVS)
+2. The matrix is split into `matrix8x8_control` (state, scheduling, persistence) and `matrix8x8_animations` (rendering); animation names and render functions live in one table checked by `static_assert`
+3. Web handlers share one validated-integer helper; `handleXxx` functions are no longer exported; `/status` and `/device_name` use ArduinoJson
+4. `#define` constants replaced by `constexpr`; stale per-file `@version` tags removed (the version lives in `platformio.ini`); Doxygen comments on public APIs
+5. Wi-Fi: automatic reconnection every 10 s; mDNS, OTA and web server now also start when Wi-Fi connects after boot
+6. `ENABLE_DEBUG_LOG` is now a build flag in `platformio.ini`
+7. `esp32wroom` now uses the `esp32dev` board; `esp32s3_mini` is an alias of `esp32s3_supermini`; `build_dir` / `build_cache_dir` removed; `boards_dir` set to `boards/`
+8. README and ARCHITECTURE rewritten (EN/FR), with the web API table and an "adding an animation" guide; GitHub Action builds all environments
+
+### Fixed
+9. Removed the dead ESP32-C3 HW-675 code path (referenced an undefined `handleBtn2Click`)
+10. OTA upload no longer keeps writing after `Update.begin()` failed, and aborts cleanly on an interrupted upload
+
+### Security
+11. `/reboot`, `/save`, `/load` and `/erase` now require `POST` (they could be triggered by a simple link or image). Web and ArduinoOTA remain unauthenticated by design: use a trusted network
+
 # [5.6.5] - 2026-11-25
 
 ### Added

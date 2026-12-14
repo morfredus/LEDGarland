@@ -1,8 +1,6 @@
 /**
  * @file garland_control.h
  * @brief Contrôle des animations de guirlande LED bi-directionnelle
- * @version 5.1.1
- * @date 2026-01-07
  *
  * Module de gestion des animations pour guirlande LED à 2 fils avec LEDs en anti-parallèle.
  * Utilise le module TB6612FNG pour contrôler la direction du courant et l'intensité lumineuse.
@@ -14,22 +12,12 @@
 #include <Arduino.h>
 #include "board_config.h"
 #include "config.h"
-#include <nvs_flash.h>
-#include <nvs.h>
-
-// Mode d'affichage de l'écran LCD
-DisplayMode getDisplayMode();
-void setDisplayMode(DisplayMode mode);
-const char* getDisplayModeName();
-const char* getDisplayModeNameById(int id);
-void loadDisplayModeFromNVS();
-void saveDisplayModeToNVS();
 
 // =============================================================================
 // CONSTANTES D'ANIMATION
 // =============================================================================
 
-#define NVS_NAMESPACE "garland"  ///< Espace de noms NVS pour la persistence
+inline constexpr const char* NVS_NAMESPACE = "garland";  ///< Espace de noms NVS pour la persistence
 
 /**
  * @enum GarlandAnimation
@@ -65,12 +53,12 @@ enum GarlandMode {
 // CONFIGURATION
 // =============================================================================
 
-#define GARLAND_PWM_FREQUENCY  5000      ///< Fréquence PWM en Hz
-#define GARLAND_PWM_RESOLUTION 8         ///< Résolution PWM (8 bits = 0-255)
-#define GARLAND_PWM_CHANNEL    0         ///< Canal PWM pour le TB6612FNG
+inline constexpr unsigned GARLAND_PWM_FREQUENCY = 5000;      ///< Fréquence PWM en Hz
+inline constexpr unsigned GARLAND_PWM_RESOLUTION = 8;         ///< Résolution PWM (8 bits = 0-255)
+inline constexpr unsigned GARLAND_PWM_CHANNEL = 0;         ///< Canal PWM pour le TB6612FNG
 
-#define MOTION_TRIGGER_DURATION 30000    ///< Durée d'allumage après détection (ms)
-#define INTRO_ANIMATION_DURATION 10000   ///< Durée de l'animation d'intro au démarrage (ms)
+inline constexpr unsigned long MOTION_TRIGGER_DURATION = 30000;    ///< Durée d'allumage après détection (ms)
+inline constexpr unsigned long INTRO_ANIMATION_DURATION = 10000;   ///< Durée de l'animation d'intro au démarrage (ms)
 
 // Durées configurables (exposées via l'interface Web)
 unsigned long getAutoAnimationIntervalMs();
@@ -207,40 +195,7 @@ bool isAnimationActive();
  */
 bool isGarlandEnabled();
 
-// =============================================================================
-// GESTION DU NOM D'APPAREIL (mDNS)
-// =============================================================================
-
-/**
- * @brief Récupère le nom d'appareil configuré
- * @return Pointeur vers le nom d'appareil (chaîne constante)
- */
-const char* getDeviceName();
-
-/**
- * @brief Définit un nouveau nom d'appareil et le sauvegarde en NVS
- * @param name Nouveau nom d'appareil (max 32 caractères, alphanumérique et tiret uniquement)
- * @return true si le nom est valide et a été sauvegardé, false sinon
- */
-bool setDeviceName(const char* name);
-
-/**
- * @brief Charge le nom d'appareil depuis NVS
- */
-void loadDeviceNameFromNVS();
-
-/**
- * @brief Sauvegarde le nom d'appareil en NVS
- */
-void saveDeviceNameToNVS();
-
-/**
- * @brief Valide un nom d'appareil (alphanumérique et tiret uniquement, max 32 caractères)
- * @param name Nom à valider
- * @return true si le nom est valide, false sinon
- */
-bool isValidDeviceName(const char* name);
-
+/** @brief Animation réellement exécutée (diffère de getGarlandAnimation() en mode AUTO) */
 GarlandAnimation getActiveAnimation();
 
 #endif // GARLAND_CONTROL_H
